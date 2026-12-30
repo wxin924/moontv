@@ -743,11 +743,29 @@ function HomeClient() {
     });
   };
 
+  const channels = [
+    { label: '电影', type: 'movie', items: hotMovies },
+    { label: '剧集', type: 'tv', items: hotTvShows },
+    { label: '综艺', type: 'show', items: hotVarietyShows },
+  ];
+  // 交错展示各频道的热门影片，复用已有请求，同一部作品只推荐一次。
+  const featured = [0, 1, 2, 3]
+    .flatMap((index) =>
+      channels.map(({ label, type, items }) => ({
+        label,
+        type,
+        item: items[index],
+      }))
+    )
+    .filter(
+      ({ item }, i, all) =>
+        item && all.findIndex((entry) => entry.item?.id === item.id) === i
+    );
   return (
     <PageLayout>
-      <div className='px-2 sm:px-10 py-4 sm:py-8 overflow-visible'>
+      <div className='wide-home px-2 sm:px-10 py-4 sm:py-8 overflow-visible wide:px-16 wide:pt-1'>
         {/* 顶部 Tab 切换 */}
-        <div className='mb-8 flex justify-center'>
+        <div className='mb-8 flex justify-center wide:mb-3'>
           <CapsuleSwitch
             options={
               simpleMode
@@ -772,7 +790,7 @@ function HomeClient() {
           />
         </div>
 
-        <div className='max-w-[95%] mx-auto'>
+        <div className='max-w-[95%] mx-auto wide:max-w-none wide:max-w-none'>
           {activeTab === 'history' ? (
             // 历史视图 - 显示所有播放记录的网格布局
             <ContinueWatching showAll={true} />
@@ -871,7 +889,7 @@ function HomeClient() {
                       </div>
                     </div>
                   ) : todayUpdatedItems.length > 0 ? (
-                    <div className='justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'>
+                    <div className='poster-grid justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'>
                       {todayUpdatedItems.map((item) => (
                         <div
                           key={`${item.source}-${item.id}-updated`}
@@ -924,7 +942,7 @@ function HomeClient() {
                   ) : followingItems.filter(
                       (item) => item.unwatchedEpisodes > 0
                     ).length > 0 ? (
-                    <div className='justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'>
+                    <div className='poster-grid justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'>
                       {followingItems
                         .filter((item) => item.unwatchedEpisodes > 0)
                         .map((item) => (
@@ -971,7 +989,7 @@ function HomeClient() {
                       </div>
                     </div>
                   ) : (
-                    <div className='justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'>
+                    <div className='poster-grid justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'>
                       {followingItems.map((item) => (
                         <div
                           key={`${item.source}-${item.id}-all`}
@@ -1053,7 +1071,7 @@ function HomeClient() {
                   </div>
                 </div>
               ) : (
-                <div className='justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'>
+                <div className='poster-grid justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'>
                   {favoriteItems.map((item) => (
                     <div key={item.id + item.source} className='w-full'>
                       <VideoCard
@@ -1075,6 +1093,18 @@ function HomeClient() {
           ) : (
             // 首页视图
             <>
+              {isClient && !simpleMode && featured.length > 0 && (
+                <section aria-label='精选推荐' className='hidden wide:block wide:mb-3'>
+                  <ScrollableRow featured>
+                    {featured.map(({ label, type, item }) => (
+                      <div key={item.id}>
+                        <VideoCard from='douban' featuredLabel={label} {...item}
+                          type={type === 'movie' ? 'movie' : ''} />
+                      </div>
+                    ))}
+                  </ScrollableRow>
+                </section>
+              )}
               {/* 继续观看 - 组件内部已处理简洁模式 */}
               <ContinueWatching />
 
@@ -1104,7 +1134,7 @@ function HomeClient() {
                               key={index}
                               className='min-w-[96px] w-24 sm:min-w-[180px] sm:w-44'
                             >
-                              <div className='relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-gray-200 animate-pulse dark:bg-gray-800'>
+                              <div className='relative aspect-[2/3] wide:aspect-video w-full overflow-hidden rounded-lg bg-gray-200 animate-pulse dark:bg-gray-800'>
                                 <div className='absolute inset-0 bg-gray-300 dark:bg-gray-700'></div>
                               </div>
                               <div className='mt-2 h-4 bg-gray-200 rounded animate-pulse dark:bg-gray-800'></div>
@@ -1114,7 +1144,7 @@ function HomeClient() {
                           hotMovies.map((movie, index) => (
                             <div
                               key={index}
-                              className='min-w-[96px] w-24 sm:min-w-[180px] sm:w-44'
+                              className={`min-w-[96px] w-24 sm:min-w-[180px] sm:w-44 ${hotMovies.length > 14 && featured.some(entry => entry.item.id === movie.id) ? 'wide:hidden' : ''}`}
                             >
                               <VideoCard
                                 from='douban'
@@ -1153,7 +1183,7 @@ function HomeClient() {
                               key={index}
                               className='min-w-[96px] w-24 sm:min-w-[180px] sm:w-44'
                             >
-                              <div className='relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-gray-200 animate-pulse dark:bg-gray-800'>
+                              <div className='relative aspect-[2/3] wide:aspect-video w-full overflow-hidden rounded-lg bg-gray-200 animate-pulse dark:bg-gray-800'>
                                 <div className='absolute inset-0 bg-gray-300 dark:bg-gray-700'></div>
                               </div>
                               <div className='mt-2 h-4 bg-gray-200 rounded animate-pulse dark:bg-gray-800'></div>
@@ -1163,7 +1193,7 @@ function HomeClient() {
                           hotTvShows.map((show, index) => (
                             <div
                               key={index}
-                              className='min-w-[96px] w-24 sm:min-w-[180px] sm:w-44'
+                              className={`min-w-[96px] w-24 sm:min-w-[180px] sm:w-44 ${hotTvShows.length > 14 && featured.some(entry => entry.item.id === show.id) ? 'wide:hidden' : ''}`}
                             >
                               <VideoCard
                                 from='douban'
@@ -1201,7 +1231,7 @@ function HomeClient() {
                               key={index}
                               className='min-w-[96px] w-24 sm:min-w-[180px] sm:w-44'
                             >
-                              <div className='relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-gray-200 animate-pulse dark:bg-gray-800'>
+                              <div className='relative aspect-[2/3] wide:aspect-video w-full overflow-hidden rounded-lg bg-gray-200 animate-pulse dark:bg-gray-800'>
                                 <div className='absolute inset-0 bg-gray-300 dark:bg-gray-700'></div>
                               </div>
                               <div className='mt-2 h-4 bg-gray-200 rounded animate-pulse dark:bg-gray-800'></div>
@@ -1283,7 +1313,7 @@ function HomeClient() {
                               key={index}
                               className='min-w-[96px] w-24 sm:min-w-[180px] sm:w-44'
                             >
-                              <div className='relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-gray-200 animate-pulse dark:bg-gray-800'>
+                              <div className='relative aspect-[2/3] wide:aspect-video w-full overflow-hidden rounded-lg bg-gray-200 animate-pulse dark:bg-gray-800'>
                                 <div className='absolute inset-0 bg-gray-300 dark:bg-gray-700'></div>
                               </div>
                               <div className='mt-2 h-4 bg-gray-200 rounded animate-pulse dark:bg-gray-800'></div>
@@ -1293,7 +1323,7 @@ function HomeClient() {
                           hotVarietyShows.map((show, index) => (
                             <div
                               key={index}
-                              className='min-w-[96px] w-24 sm:min-w-[180px] sm:w-44'
+                              className={`min-w-[96px] w-24 sm:min-w-[180px] sm:w-44 ${hotVarietyShows.length > 14 && featured.some(entry => entry.item.id === show.id) ? 'wide:hidden' : ''}`}
                             >
                               <VideoCard
                                 from='douban'
@@ -1319,7 +1349,7 @@ function HomeClient() {
             showAnnouncement ? '' : 'opacity-0 pointer-events-none'
           }`}
         >
-          <div className='w-full max-w-md rounded-xl bg-white p-6 shadow-xl dark:bg-gray-900 transform transition-all duration-300 hover:shadow-2xl'>
+          <div className='w-full max-w-md wide:max-h-[90vh] wide:overflow-y-auto wide:overscroll-contain rounded-xl bg-white p-6 shadow-xl dark:bg-gray-900 transform transition-all duration-300 hover:shadow-2xl'>
             <div className='flex justify-between items-start mb-4'>
               <h3 className='text-2xl font-bold tracking-tight text-gray-800 dark:text-white border-b border-green-500 pb-1'>
                 提示

@@ -11,6 +11,7 @@ import {
   updateSettingPreservingPanel,
 } from '@/lib/artplayer-setting';
 import { getSearchConcurrency } from '@/lib/concurrency';
+import { isWidePlayback, leavePlaybackFullscreen } from '@/lib/playback-screen';
 import {
   AnimeOption,
   extractEpisodeNumber,
@@ -271,6 +272,12 @@ function buildCacheTooltip(
  * 返回一个包含渲染所需状态/回调的对象，供 {@link PlayClient} 组合展示。
  */
 export function usePlayEngine() {
+  // 锁定本次播放的布局，避免系统全屏、键盘和浏览器工具栏改变可用高度时重建播放器。
+  const [immersive, setImmersive] = useState(false);
+  useEffect(() => {
+    setImmersive(isWidePlayback());
+    return leavePlaybackFullscreen;
+  }, []);
   const searchParams = useSearchParams();
 
   // -----------------------------------------------------------------------------
@@ -1800,7 +1807,7 @@ export function usePlayEngine() {
     return () => {
       document.removeEventListener('keydown', handleKeyboardShortcuts);
     };
-  }, []);
+  }, [immersive]);
 
   // 处理集数切换
   const handleEpisodeChange = async (episodeNumber: number) => {
@@ -1941,7 +1948,7 @@ export function usePlayEngine() {
 
     // 空格 = 播放/暂停
     // 用 e.code 判定，避免中文输入法等场景下 e.key 不是 ' ' 导致失效
-    if (e.code === 'Space' || e.key === ' ') {
+    if ((e.code === 'Space' || e.key === ' ') && (e.target as HTMLElement).tagName !== 'BUTTON') {
       if (artPlayerRef.current) {
         artPlayerRef.current.toggle();
         e.preventDefault();
@@ -1949,7 +1956,7 @@ export function usePlayEngine() {
     }
 
     // f 键 = 切换全屏
-    if (e.key === 'f' || e.key === 'F') {
+    if (!immersive && (e.key === 'f' || e.key === 'F')) {
       if (artPlayerRef.current) {
         artPlayerRef.current.fullscreen = !artPlayerRef.current.fullscreen;
         e.preventDefault();
@@ -2578,10 +2585,10 @@ export function usePlayEngine() {
         flip: false,
         playbackRate: true,
         aspectRatio: false,
-        fullscreen: true,
-        fullscreenWeb: true,
+        fullscreen: !immersive,
+        fullscreenWeb: !immersive,
         subtitleOffset: false,
-        miniProgressBar: true,
+        miniProgressBar: !immersive,
         mutex: true,
         playsInline: true,
         autoPlayback: false,
@@ -2594,8 +2601,8 @@ export function usePlayEngine() {
         hotkey: false,
         // 长按倍速由 mobile-gestures 统一接管，避免与内置 fastForward 叠加
         fastForward: false,
-        autoOrientation: true,
-        lock: true,
+        autoOrientation: !immersive,
+        lock: !immersive,
         moreVideoAttr: {
           crossOrigin: 'anonymous',
         },
@@ -3091,7 +3098,7 @@ export function usePlayEngine() {
           },
         ],
         // 控制栏配置
-        controls: [
+        controls: immersive ? [] : [
           {
             position: 'left',
             index: 13,
@@ -3124,9 +3131,9 @@ export function usePlayEngine() {
       artPlayerRef.current.on('ready', () => {
         setError(null);
 
-        // 首次进入播放页时只提示一次帮助入口
+        // 沉浸模式保持首屏干净，帮助仍可在设置中查看。
         try {
-          if (window.localStorage.getItem(HELP_TIP_SEEN_KEY) !== '1') {
+          if (!immersive && window.localStorage.getItem(HELP_TIP_SEEN_KEY) !== '1') {
             pushPlayerNotice(
               artPlayerRef.current,
               '偷偷告诉你：设置里藏着一些小惊喜，翻一翻能解锁更多隐藏操作～',
@@ -3158,10 +3165,10 @@ export function usePlayEngine() {
           requestWakeLock();
         }
         try {
-          if (lastFullscreenWebRef.current) {
+          if (!immersive && lastFullscreenWebRef.current) {
             artPlayerRef.current.fullscreenWeb = true;
           }
-          if (lastFullscreenRef.current) {
+          if (!immersive && lastFullscreenRef.current) {
             setTimeout(() => {
               artPlayerRef.current.fullscreen = true;
             }, 0);
@@ -3756,6 +3763,9 @@ export function usePlayEngine() {
     preferBestSource,
     handleSourceChange,
     handleEpisodeChange,
+    handlePreviousEpisode,
+    handleNextEpisode,
+    immersive,
     // 弹幕
     showDanmakuSelector,
     isDanmakuLoading,

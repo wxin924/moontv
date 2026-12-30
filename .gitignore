@@ -48,8 +48,7 @@ src/lib/runtime.ts
 public/manifest.json
 /.vs
 
-# next-pwa 构建产物（public/sw.js 本身仍然入库，供 Cloudflare / Vercel 构建使用；
-# 本地与 Docker 构建由 scripts/restore-sw.js 负责还原，见 P2-12）
+# 本地 PWA 构建产物，public/sw.js 用于撤销旧版 worker。
 public/workbox-*.js
 public/workbox-*.js.map
 public/worker-*.js
@@ -65,3 +64,5 @@ public/sw.js.map
 .vs/tasks.vs.json
 .github/workflows/ci.yml
 /docs
+public/pwa-sw.js
+public/pwa-sw.js.map

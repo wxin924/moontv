@@ -10,7 +10,7 @@
  *   是两件事，不要混用。
  */
 
-import { parseM3U8 } from './m3u8-downloader';
+import { parseM3U8 } from './playback-playlist';
 import {
   clampPrefetchConcurrency,
   observePrefetchSegment,

@@ -4,11 +4,13 @@ import { useEffect, useRef, useState } from 'react';
 interface ScrollableRowProps {
   children: React.ReactNode;
   scrollDistance?: number;
+  featured?: boolean;
 }
 
 export default function ScrollableRow({
   children,
   scrollDistance = 1000,
+  featured = false,
 }: ScrollableRowProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [showLeftScroll, setShowLeftScroll] = useState(false);
@@ -72,22 +74,16 @@ export default function ScrollableRow({
     }
   }, []);
 
-  const handleScrollRightClick = () => {
-    if (containerRef.current) {
-      containerRef.current.scrollBy({
-        left: scrollDistance,
-        behavior: 'smooth',
-      });
-    }
-  };
-
-  const handleScrollLeftClick = () => {
-    if (containerRef.current) {
-      containerRef.current.scrollBy({
-        left: -scrollDistance,
-        behavior: 'smooth',
-      });
-    }
+  const scroll = (direction: number) => {
+    const row = containerRef.current;
+    if (!row) return;
+    const gap = parseFloat(getComputedStyle(row).columnGap);
+    // 触屏按整排翻页，末页由浏览器限制滚动距离。
+    const distance = gap ? row.clientWidth + gap : scrollDistance;
+    row.scrollBy({
+      left: direction * distance,
+      behavior: 'smooth',
+    });
   };
 
   return (
@@ -102,67 +98,31 @@ export default function ScrollableRow({
     >
       <div
         ref={containerRef}
-        className='flex space-x-6 overflow-x-auto scrollbar-hide py-1 sm:py-2 pb-12 sm:pb-14 px-4 sm:px-6'
+        className={`shelf-track flex space-x-6 wide:space-x-0 overflow-x-auto scrollbar-hide wide:snap-x wide:snap-mandatory wide:overscroll-x-contain py-1 sm:py-2 pb-12 sm:pb-14 px-4 sm:px-6 wide:p-0 ${
+          featured ? 'feature-track' : ''
+        }`}
         onScroll={checkScroll}
       >
         {children}
       </div>
-      {showLeftScroll && (
-        <div
-          className={`hidden sm:flex absolute left-0 top-0 bottom-0 w-16 items-center justify-center z-[600] transition-opacity duration-200 ${
-            isHovered ? 'opacity-100' : 'opacity-0'
-          }`}
-          style={{
-            background: 'transparent',
-            pointerEvents: 'none', // 允许点击穿透
-          }}
-        >
-          <div
-            className='absolute inset-0 flex items-center justify-center'
-            style={{
-              top: '40%',
-              bottom: '60%',
-              left: '-4.5rem',
-              pointerEvents: 'auto',
-            }}
+      {[
+        { visible: showLeftScroll, direction: -1, Icon: ChevronLeft },
+        { visible: showRightScroll, direction: 1, Icon: ChevronRight },
+      ].map(({ visible, direction, Icon }) =>
+        visible ? (
+          <button
+            key={direction}
+            aria-label={direction < 0 ? '向左翻页' : '向右翻页'}
+            onClick={() => scroll(direction)}
+            className={`hidden sm:flex absolute top-[40%] wide:top-1/2 wide:h-14 wide:w-14 -translate-y-1/2 z-[600] wide:z-10 w-12 h-12 items-center justify-center bg-white/95 rounded-full shadow-lg border border-gray-200 hover:bg-white dark:bg-gray-800/90 dark:hover:bg-gray-700 dark:border-gray-600 transition-opacity wide:opacity-100 ${
+              direction < 0
+                ? '-left-7 wide:-left-[60px]'
+                : '-right-7 wide:-right-[60px]'
+            } ${isHovered ? 'opacity-100' : 'opacity-0'}`}
           >
-            <button
-              onClick={handleScrollLeftClick}
-              className='w-12 h-12 bg-white/95 rounded-full shadow-lg flex items-center justify-center hover:bg-white border border-gray-200 transition-transform hover:scale-105 dark:bg-gray-800/90 dark:hover:bg-gray-700 dark:border-gray-600'
-            >
-              <ChevronLeft className='w-6 h-6 text-gray-600 dark:text-gray-300' />
-            </button>
-          </div>
-        </div>
-      )}
-
-      {showRightScroll && (
-        <div
-          className={`hidden sm:flex absolute right-0 top-0 bottom-0 w-16 items-center justify-center z-[600] transition-opacity duration-200 ${
-            isHovered ? 'opacity-100' : 'opacity-0'
-          }`}
-          style={{
-            background: 'transparent',
-            pointerEvents: 'none', // 允许点击穿透
-          }}
-        >
-          <div
-            className='absolute inset-0 flex items-center justify-center'
-            style={{
-              top: '40%',
-              bottom: '60%',
-              right: '-4.5rem',
-              pointerEvents: 'auto',
-            }}
-          >
-            <button
-              onClick={handleScrollRightClick}
-              className='w-12 h-12 bg-white/95 rounded-full shadow-lg flex items-center justify-center hover:bg-white border border-gray-200 transition-transform hover:scale-105 dark:bg-gray-800/90 dark:hover:bg-gray-700 dark:border-gray-600'
-            >
-              <ChevronRight className='w-6 h-6 text-gray-600 dark:text-gray-300' />
-            </button>
-          </div>
-        </div>
+            <Icon className='w-6 h-6 text-gray-600 dark:text-gray-300' />
+          </button>
+        ) : null
       )}
     </div>
   );

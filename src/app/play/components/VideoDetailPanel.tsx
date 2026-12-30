@@ -2,7 +2,7 @@
 
 'use client';
 
-import { Download, Heart } from 'lucide-react';
+import { Heart } from 'lucide-react';
 
 import { SearchResult } from '@/lib/types';
 import { processImageUrl } from '@/lib/utils';
@@ -19,11 +19,9 @@ interface VideoDetailPanelProps {
   following: boolean;
   onToggleFavorite: () => void;
   onToggleFollowing: () => void;
-  videoUrl: string;
   videoDoubanId: number;
   currentSource: string;
   currentId: string;
-  onDownload: () => void;
 }
 
 /**
@@ -40,11 +38,9 @@ export function VideoDetailPanel(props: VideoDetailPanelProps) {
     following,
     onToggleFavorite,
     onToggleFollowing,
-    videoUrl,
     videoDoubanId,
     currentSource,
     currentId,
-    onDownload,
   } = props;
 
   return (
@@ -101,17 +97,6 @@ export function VideoDetailPanel(props: VideoDetailPanelProps) {
                   }`}
                 />
               </button>
-              {videoUrl && (
-                <button
-                  type='button'
-                  onClick={() => onDownload()}
-                  className='flex h-8 w-8 items-center justify-center rounded-full bg-blue-500 text-white shadow-md transition-all duration-300 ease-out hover:scale-[1.1] hover:bg-blue-600'
-                  title='下载视频'
-                  aria-label='下载视频'
-                >
-                  <Download className='h-4 w-4' />
-                </button>
-              )}
               {videoDoubanId !== 0 && (
                 <a
                   href={`https://movie.douban.com/subject/${videoDoubanId.toString()}`}

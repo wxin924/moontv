@@ -6,8 +6,7 @@
  *
  * 关于「为什么不用 Service Worker」：
  *   1. 代码里本来就在替换 hls.js 的 loader（做去广告），叠加 cache-first 零注册成本；
- *   2. next-pwa 的 dest 是 public，会在生产构建时覆盖手写的 public/sw.js，scope 会冲突；
- *   3. 跨域片段经 SW 拦截拿到的是 opaque response，cache.put 存不了内容。
+ *   2. 跨域片段经 SW 拦截拿到的是 opaque response，cache.put 存不了内容。
  */
 
 import {
@@ -818,7 +817,7 @@ export function normalizeSegmentUrl(url: string): string {
  *
  * - `useProxy = true`：使用同源的 `/api/m3u8?url=...` 格式；
  * - `useProxy = false`：使用源站绝对 URL 格式。
- * 缓存键格式独立于下载路由：预取始终优先直连，按设置允许代理兜底。
+ * 缓存键格式独立于播放代理：预取始终优先直连，按设置允许代理兜底。
  */
 export function buildSegmentCacheKey(
   segmentUrl: string,

@@ -27,7 +27,7 @@ const ConditionalNav = () => {
   }
 
   return (
-    <>
+    <div className={pathname === '/play' ? 'contents wide:hidden' : 'contents'}>
       {/* 移动端头部 - 固定在根布局，避免页面切换时重新渲染 */}
       <MobileHeader showBackButton={false} />
 
@@ -38,7 +38,7 @@ const ConditionalNav = () => {
       <div className='md:hidden'>
         <MobileBottomNav />
       </div>
-    </>
+    </div>
   );
 };
 

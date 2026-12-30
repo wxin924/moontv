@@ -1,3 +1,32 @@
+# MoonTV 超宽触屏版 · touch-v4
+
+本分支基于 [wxin924/moontv 的 main](https://github.com/wxin924/moontv/tree/f82fdb67996ecd3fe6589803f377999f2b053084)，应用源码与 [Stardm0/MoonTV 4.8.0](https://github.com/Stardm0/MoonTV/tree/40a003db9a87204386f3a36cbbd431b1a6f8ef2e) 一致。保留原项目的后台、数据存储、弹幕、追更、观影室和播放缓存，移除视频文件下载、任务管理与转码。后台数据导出不受影响。
+
+- 1920×720 和 2488×720 自动使用横向推荐卡片与加大的触控区域，长按影片可打开追更等操作。
+- 点影片尝试进入系统全屏，浏览器限制时铺满网页。视频保持原始比例。轻触画面显示或隐藏操作栏，播放时闲置 4 秒收起。
+- 选集与换源面板从右边滑出，点选后收起。保留「一起看」、弹幕和缓存设置。普通桌面与手机沿用原布局。
+
+## 在 1Panel 上切换
+
+先核对当前镜像和存储方式，备份原编排、站点配置和数据库。建议先用独立测试配置验证。保留原镜像便于回退。
+
+在 1Panel 主机终端执行以下命令，仅构建本地镜像，不会停止正在运行的容器。
+
+```bash
+docker build -t moontv:touch-v4 'https://github.com/wxin924/moontv.git#touch-v4'
+```
+
+构建成功后，编辑原编排中 MoonTV 服务的镜像字段，其他配置和数据库服务维持原样。关闭强制拉取，重新部署 MoonTV 应用服务。
+
+```yaml
+image: moontv:touch-v4
+pull_policy: never
+```
+
+继续用原网址检查登录、设置、收藏及播放。若有异常，恢复原编排和镜像。下方是原项目的新装说明，旧站升级不需要替换整份编排。
+
+---
+
 # MoonTV(Branch)
 
 原项目地址https://github.com/MoonTechLab/LunaTV
@@ -25,7 +54,6 @@
 - 🔍 **多源聚合搜索**：快速返回结果。
 - 📄 **丰富详情页**：支持剧集列表、演员、年份、简介等完整信息展示。
 - ▶️ **流畅在线播放**：集成 HLS.js & ArtPlayer。
-- 📥 **视频下载**：支持 M3U8 视频下载，多线程并发加速，边下边存功能（Chrome/Edge）。
 - ❤️ **收藏 + 继续观看**：支持 Redis/Upstash 存储，多端同步进度。
 - 📺 **剧集追更**：一键追更正在更新的剧集，追更列表展示总集数与未看集数，支持流式批量刷新集数并展示「今日新更」。
 - 📱 **PWA**：离线缓存、安装到桌面/主屏，移动端原生体验。
@@ -181,13 +209,13 @@
 #### 直接运行（最简单，localstorage）
 
 ```bash
-# 拉取预构建镜像
+# 在 touch-v4 项目根目录构建镜像
 # 或拉取最新版本
-docker pull ghcr.io/stardm0/moontv:latest
+docker build -t moontv:touch-v4 .
 
 # 运行容器
 # -d: 后台运行  -p: 映射端口 3000 -> 3000
-docker run -d --name moontv -p 3000:3000 --env PASSWORD=your_password ghcr.io/stardm0/moontv:latest
+docker run -d --name moontv -p 3000:3000 --env PASSWORD=your_password moontv:touch-v4
 ```
 
 #### Docker Compose
@@ -197,7 +225,7 @@ docker run -d --name moontv -p 3000:3000 --env PASSWORD=your_password ghcr.io/st
 ```yaml
 services:
   startv-core:
-    image: ghcr.io/stardm0/moontv:latest
+    image: moontv:touch-v4
     container_name: startv-core
     restart: on-failure
     ports:
@@ -211,7 +239,7 @@ services:
 ```yml
 services:
   moontv-core:
-    image: ghcr.io/stardm0/moontv:latest
+    image: moontv:touch-v4
     container_name: moontv-core
     restart: on-failure
     ports:
@@ -245,7 +273,7 @@ volumes:
 ```yml
 services:
   moontv-core:
-    image: ghcr.io/stardm0/moontv:latest
+    image: moontv:touch-v4
     container_name: moontv-core
     restart: on-failure
     ports:
@@ -278,7 +306,7 @@ networks:
 ```yaml
 services:
   startv-core:
-    image: ghcr.io/stardm0/moontv:latest
+    image: moontv:touch-v4
     container_name: startv-core
     restart: on-failure
     ports:

@@ -20,7 +20,12 @@ interface VideoInfo {
   hasError?: boolean; // 添加错误状态标识
 }
 
-interface EpisodeSelectorProps {
+export type SelectorTab = 'episodes' | 'sources' | 'watchroom';
+
+export interface EpisodeSelectorProps {
+  tab?: SelectorTab;
+  onTabChange?: (next: SelectorTab) => void;
+  visible?: boolean;
   /** 总集数 */
   totalEpisodes: number;
   /** 剧集标题 */
@@ -65,6 +70,9 @@ interface EpisodeSelectorProps {
  * 选集组件，支持分页、自动滚动聚焦当前分页标签，以及换源功能。
  */
 const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
+  tab,
+  onTabChange,
+  visible = true,
   totalEpisodes,
   episodes_titles,
   episodesPerPage = 50,
@@ -110,9 +118,13 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
 
   // 主要的 tab 状态：'episodes' / 'sources' / 'watchroom'
   // 当只有一集时默认展示 "换源"，并隐藏 "选集" 标签
-  const [activeTab, setActiveTab] = useState<
-    'episodes' | 'sources' | 'watchroom'
-  >(totalEpisodes > 1 ? 'episodes' : 'sources');
+  const [localTab, setLocalTab] = useState<SelectorTab>(
+    totalEpisodes > 1 ? 'episodes' : 'sources'
+  );
+  const selected = tab ?? localTab;
+  const activeTab =
+    totalEpisodes <= 1 && selected === 'episodes' ? 'sources' : selected;
+  const setActiveTab = onTabChange ?? setLocalTab;
 
   // 邀请链接（URL 带 ?room=）打开时自动落到「一起看」Tab。
   // 用 effect 而非 useState 初始化，避免 SSR / hydration 时两端计算不一致；
@@ -125,11 +137,16 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
     if (typeof window === 'undefined') return;
     if (!new URLSearchParams(window.location.search).has('room')) return;
     setActiveTab('watchroom');
-  }, [watchRoomSlot]);
+  }, [watchRoomSlot, setActiveTab]);
 
   // 当前分页索引（0 开始）
   const initialPage = Math.floor((value - 1) / episodesPerPage);
   const [currentPage, setCurrentPage] = useState<number>(initialPage);
+
+  const selectedRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    setCurrentPage(Math.floor((value - 1) / episodesPerPage));
+  }, [episodesPerPage, value]);
 
   // 是否倒序显示
   const [descending, setDescending] = useState<boolean>(false);
@@ -232,6 +249,7 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
     const fetchVideoInfosInBatches = async () => {
       if (
         !optimizationEnabled || // 若关闭测速则直接退出
+        !visible ||
         activeTab !== 'sources' ||
         availableSources.length === 0
       )
@@ -255,7 +273,7 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
 
     fetchVideoInfosInBatches();
     // 依赖项保持与之前一致
-  }, [activeTab, availableSources, getVideoInfo, optimizationEnabled]);
+  }, [activeTab, availableSources, getVideoInfo, optimizationEnabled, visible]);
 
   // 升序分页标签
   const categoriesAsc = useMemo(() => {
@@ -304,7 +322,19 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
         behavior: 'smooth',
       });
     }
-  }, [displayPage, pageCount]);
+  }, [displayPage, pageCount, activeTab, visible]);
+
+  useEffect(() => {
+    const button = selectedRef.current;
+    const grid = button?.parentElement?.parentElement;
+    if (button && grid && tab && visible) {
+      const top =
+        button.getBoundingClientRect().top - grid.getBoundingClientRect().top;
+      if (top < 0 || top + button.offsetHeight > grid.clientHeight) {
+        grid.scrollTop += top;
+      }
+    }
+  }, [tab, visible, value, descending, currentPage]);
 
   // 处理换源tab点击，只在点击时才搜索
   const handleSourceTabClick = () => {
@@ -358,11 +388,23 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
     }`;
 
   return (
-    <div className='flex h-full flex-col overflow-hidden bg-black/[0.03] px-3 py-3 dark:bg-white/[0.04]'>
+    <div className='episode-selector flex h-full flex-col overflow-hidden bg-black/[0.03] px-3 py-3 dark:bg-white/[0.04]'>
       {/* 主要的 Tab 切换 - 分段控件 */}
-      <div className='mb-3 flex flex-shrink-0 gap-1 rounded-xl bg-black/5 p-1 dark:bg-white/10'>
+      <div
+        role='tablist'
+        className='selector-tabs mb-3 flex flex-shrink-0 gap-1 rounded-xl bg-black/5 p-1 dark:bg-white/10'
+      >
         {totalEpisodes > 1 && (
           <div
+            role='tab'
+            tabIndex={0}
+            aria-selected={activeTab === 'episodes'}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setActiveTab('episodes');
+              }
+            }}
             onClick={() => setActiveTab('episodes')}
             className={tabClass(activeTab === 'episodes')}
           >
@@ -370,6 +412,15 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
           </div>
         )}
         <div
+          role='tab'
+          tabIndex={0}
+          aria-selected={activeTab === 'sources'}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              setActiveTab('sources');
+            }
+          }}
           onClick={handleSourceTabClick}
           className={`${tabClass(
             activeTab === 'sources'
@@ -441,6 +492,15 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
         </div>
         {watchRoomSlot && (
           <div
+            role='tab'
+            tabIndex={0}
+            aria-selected={activeTab === 'watchroom'}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setActiveTab('watchroom');
+              }
+            }}
             onClick={() => setActiveTab('watchroom')}
             className={`${tabClass(
               activeTab === 'watchroom'
@@ -456,7 +516,7 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
       {activeTab === 'episodes' && (
         <>
           {/* 分类标签 */}
-          <div className='mb-2 flex flex-shrink-0 items-center gap-2 border-b border-black/5 pb-1 dark:border-white/10'>
+          <div className='episode-pages mb-2 flex flex-shrink-0 items-center gap-2 border-b border-black/5 pb-1 dark:border-white/10'>
             <div
               className='flex-1 overflow-x-auto scrollbar-hide'
               ref={categoryContainerRef}
@@ -490,6 +550,7 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
             </div>
             {/* 向上/向下按钮 */}
             <button
+              aria-label={descending ? '切换为正序' : '切换为倒序'}
               className='flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-gray-600 transition-colors hover:bg-black/5 hover:text-green-600 dark:text-gray-300 dark:hover:bg-white/10 dark:hover:text-green-400'
               onClick={() => {
                 // 切换集数排序（正序/倒序）
@@ -514,7 +575,12 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
 
           {/* 集数网格 */}
           <div className='scrollbar-hide flex-1 overflow-y-auto pb-1'>
-            <div className='grid grid-cols-3 gap-2 sm:grid-cols-4'>
+            <div
+              className='episode-grid grid grid-cols-3 gap-2 sm:grid-cols-4'
+              data-named={episodes_titles
+                ?.slice(currentStart - 1, currentEnd)
+                .some((title) => title && !/^(\d+|第\d+集)$/.test(title))}
+            >
               {(() => {
                 const len = currentEnd - currentStart + 1;
                 const episodes = Array.from({ length: len }, (_, i) =>
@@ -526,6 +592,8 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
                 return (
                   <button
                     key={episodeNumber}
+                    ref={isActive ? selectedRef : undefined}
+                    aria-current={isActive ? 'true' : undefined}
                     onClick={() => handleEpisodeClick(episodeNumber - 1)}
                     className={`flex h-9 items-center justify-center whitespace-nowrap rounded-lg px-1 py-1 font-mono text-xs font-medium transition-all duration-200
                       ${
@@ -556,7 +624,7 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
 
       {/* 换源 Tab 内容 */}
       {activeTab === 'sources' && (
-        <div className='flex h-full flex-col pt-1'>
+        <div className='flex h-full min-h-0 flex-col pt-1'>
           {sourceSearchLoading && (
             <div className='flex items-center justify-center py-8'>
               <div className='animate-spin rounded-full h-8 w-8 border-b-2 border-green-500'></div>
@@ -615,7 +683,7 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
             !sourceSearchError &&
             availableSources.length > 0 && (
               <div className='scrollbar-hide flex-1 space-y-1.5 overflow-y-auto pb-2'>
-                {availableSources
+                {[...availableSources]
                   .sort((a, b) => {
                     const aIsCurrent =
                       a.source?.toString() === currentSource?.toString() &&
@@ -637,7 +705,8 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
                         onClick={() =>
                           !isCurrentSource && handleSourceClick(source)
                         }
-                        className={`flex items-start gap-3 px-2 py-3 rounded-lg transition-all select-none duration-200 relative
+                        aria-current={isCurrentSource ? 'true' : undefined}
+                        className={`source-row flex items-start gap-3 px-2 py-3 rounded-lg transition-all select-none duration-200 relative
                       ${
                         isCurrentSource
                           ? 'bg-green-500/10 dark:bg-green-500/20 border-green-500/30 border'

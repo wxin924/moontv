@@ -1,7 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import type { Metadata, Viewport } from 'next';
-import { Inter } from 'next/font/google';
 
 import './globals.css';
 import 'sweetalert2/dist/sweetalert2.min.css';
@@ -10,19 +9,15 @@ import { getConfig } from '@/lib/config';
 import { getDefaultPlaybackSaveInterval } from '@/lib/playback-settings';
 
 import ConditionalNav from '../components/ConditionalNav';
-import GlobalDownloadManager from '../components/GlobalDownloadManager';
 import { GlobalErrorIndicator } from '../components/GlobalErrorIndicator';
 import { NavigationLoadingIndicator } from '../components/NavigationLoadingIndicator';
 import { NavigationLoadingProvider } from '../components/NavigationLoadingProvider';
-import ServiceWorkerRegistration from '../components/ServiceWorkerRegistration';
 import { SiteProvider } from '../components/SiteProvider';
 import SubscriptionAutoUpdate from '../components/SubscriptionAutoUpdate';
 import { ThemeProvider } from '../components/ThemeProvider';
 import UserOnlineUpdate from '../components/UserOnlineUpdate';
 
 export const runtime = 'edge';
-
-const inter = Inter({ subsets: ['latin'] });
 
 // 动态生成 metadata，支持配置更新后的标题变化
 export async function generateMetadata(): Promise<Metadata> {
@@ -128,7 +123,7 @@ export default async function RootLayout({
         />
       </head>
       <body
-        className={`${inter.className} min-h-screen bg-white text-gray-900 dark:bg-black dark:text-gray-200`}
+        className='font-sans min-h-screen bg-white text-gray-900 dark:bg-black dark:text-gray-200'
       >
         <ThemeProvider
           attribute='class'
@@ -136,7 +131,6 @@ export default async function RootLayout({
           enableSystem
           disableTransitionOnChange
         >
-          <ServiceWorkerRegistration />
           <NavigationLoadingProvider>
             <SiteProvider siteName={siteName} announcement={announcement}>
               <NavigationLoadingIndicator />
@@ -144,10 +138,7 @@ export default async function RootLayout({
               
               {/* 条件导航栏 - 根据路径自动判断是否显示 */}
               <ConditionalNav />
-              
-              {/* 全局下载管理器 - 只渲染一次，被所有导航栏共享 */}
-              <GlobalDownloadManager />
-              
+
               {/* 页面内容 */}
               <div className='relative w-full'>
                 <main

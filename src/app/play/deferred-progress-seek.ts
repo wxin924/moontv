@@ -253,7 +253,7 @@ export function bindDeferredProgressSeek(
     const verticalAllowed =
       !!options.vertical &&
       !art.isRotate &&
-      (art.fullscreen === true || art.fullscreenWeb === true);
+      (art.fullscreen === true || art.fullscreenWeb === true || !!player.closest('.cinema'));
     // 长按倍速不依赖时长，直播 / 非全屏也可以使用
     const longPressAllowed = !!options.longPress;
     if ((!hasDuration && !verticalAllowed && !longPressAllowed) || size <= 0)

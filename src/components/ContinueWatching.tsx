@@ -21,6 +21,7 @@ interface ContinueWatchingProps {
 }
 
 export default function ContinueWatching({ className, showAll = false, hideHeader = false }: ContinueWatchingProps) {
+  const [editing, setEditing] = useState(false);
   const [playRecords, setPlayRecords] = useState<
     (PlayRecord & { key: string })[]
   >([]);
@@ -86,7 +87,7 @@ export default function ContinueWatching({ className, showAll = false, hideHeade
 
   // 如果没有播放记录，则不渲染组件
   if (!loading && playRecords.length === 0) {
-    return null;
+    return showAll ? <p className='py-20 text-center text-xl text-gray-500'>暂无观看记录</p> : null;
   }
 
   // 计算播放进度百分比
@@ -108,9 +109,14 @@ export default function ContinueWatching({ className, showAll = false, hideHeade
           <h2 className='text-xl font-bold text-gray-800 dark:text-gray-200'>
             继续观看
           </h2>
+          {(showAll || simpleMode) && (
+            <button className='hidden wide:block ml-auto h-14 px-5 text-lg text-green-600 dark:text-green-400' onClick={() => setEditing(!editing)}>
+              {editing ? '完成' : '管理记录'}
+            </button>
+          )}
           {!loading && playRecords.length > 0 && (
             <button
-              className='text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
+              className={`text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 ${editing ? 'wide:h-14 wide:px-4 wide:text-lg' : 'wide:hidden'}`}
               onClick={async () => {
                 const { isConfirmed } = await Swal.fire({
                   title: '确认清空',
@@ -141,12 +147,12 @@ export default function ContinueWatching({ className, showAll = false, hideHeade
       
       {isClient && (simpleMode || showAll) ? (
         // 简洁模式：使用网格布局，类似收藏夹
-        <div className='justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'>
+        <div className='poster-grid justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'>
           {loading
             ? // 加载状态显示灰色占位数据
               Array.from({ length: 6 }).map((_, index) => (
                 <div key={index} className='w-full'>
-                  <div className='relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-gray-200 animate-pulse dark:bg-gray-800'>
+                  <div className='relative aspect-[2/3] wide:aspect-video w-full overflow-hidden rounded-lg bg-gray-200 animate-pulse dark:bg-gray-800'>
                     <div className='absolute inset-0 bg-gray-300 dark:bg-gray-700'></div>
                   </div>
                   <div className='mt-2 h-4 bg-gray-200 rounded animate-pulse dark:bg-gray-800'></div>
@@ -158,6 +164,7 @@ export default function ContinueWatching({ className, showAll = false, hideHeade
                 return (
                   <div key={record.key} className='w-full'>
                     <VideoCard
+                      editingHistory={editing}
                       id={id}
                       title={record.title}
                       poster={record.cover}
@@ -190,7 +197,7 @@ export default function ContinueWatching({ className, showAll = false, hideHeade
                   key={index}
                   className='min-w-[96px] w-24 sm:min-w-[180px] sm:w-44'
                 >
-                  <div className='relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-gray-200 animate-pulse dark:bg-gray-800'>
+                  <div className='relative aspect-[2/3] wide:aspect-video w-full overflow-hidden rounded-lg bg-gray-200 animate-pulse dark:bg-gray-800'>
                     <div className='absolute inset-0 bg-gray-300 dark:bg-gray-700'></div>
                   </div>
                   <div className='mt-2 h-4 bg-gray-200 rounded animate-pulse dark:bg-gray-800'></div>

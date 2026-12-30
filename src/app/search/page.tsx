@@ -692,7 +692,7 @@ function SearchPageClient() {
 
   return (
     <PageLayout activePath='/search'>
-      <div className='px-4 sm:px-10 py-4 sm:py-8 overflow-visible mb-10'>
+      <div className='px-4 sm:px-10 py-4 sm:py-8 overflow-visible wide:px-16 wide:py-3 mb-10'>
         {/* 移动端搜索框和搜索源选择器 */}
         <div className='mb-7 max-w-2xl mx-auto md:hidden'>
           <div className='flex items-center'>
@@ -730,7 +730,7 @@ function SearchPageClient() {
         </div>
 
         {/* 搜索结果 */}
-        <div className='max-w-[95%] mx-auto overflow-visible'>
+        <div className='max-w-[95%] mx-auto wide:max-w-none overflow-visible'>
           {isLoading ? (
             <div className='flex justify-center items-center h-40'>
               <div className='animate-spin rounded-full h-8 w-8 border-b-2 border-green-500'></div>
@@ -811,7 +811,7 @@ function SearchPageClient() {
               {/* 精确匹配结果 */}
               <div
                 key={`search-results-${viewMode}`}
-                className='justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'
+                className='poster-grid justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'
               >
                 {displayedExactResults.map(([mapKey, group], index) => {
                   if (viewMode) {
@@ -885,7 +885,7 @@ function SearchPageClient() {
                   <h2 className='text-xl font-bold text-gray-800 dark:text-gray-200 mb-7'>
                     更多结果
                   </h2>
-                  <div className='justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'>
+                  <div className='poster-grid justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'>
                     {displayedOthersResults.map(([mapKey, group], index) => {
                       if (viewMode) {
                         return (

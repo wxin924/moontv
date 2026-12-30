@@ -1,4 +1,4 @@
-import { parseM3U8 } from '../m3u8-downloader';
+import { parseM3U8 } from '../playback-playlist';
 import {
   DEFAULT_CACHE_SETTINGS,
   getCachedSegmentRecords,
@@ -11,7 +11,7 @@ import {
 } from '../video-cache';
 import { PrefetchStats, VideoPrefetcher } from '../video-prefetcher';
 
-jest.mock('../m3u8-downloader', () => ({ parseM3U8: jest.fn() }));
+jest.mock('../playback-playlist', () => ({ parseM3U8: jest.fn() }));
 jest.mock('../video-cache', () => ({
   ...jest.requireActual('../video-cache'),
   loadCacheSettings: jest.fn(),

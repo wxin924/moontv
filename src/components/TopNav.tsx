@@ -5,7 +5,6 @@ import {
   Clapperboard,
   Clover,
   Compass,
-  Download,
   Film,
   GripVertical,
   History,
@@ -34,6 +33,7 @@ import {
   NAV_ORDER_UPDATED_EVENT,
   saveNavMenuOrder,
 } from '@/lib/nav-settings';
+import { wideScreen } from '@/lib/playback-screen';
 
 import { useNavigationLoading } from './NavigationLoadingProvider';
 import NavScrollContainer from './NavScrollContainer';
@@ -62,9 +62,16 @@ const TopNav = ({ activePath }: TopNavProps) => {
   const [showHistory, setShowHistory] = useState(false);
   const historyButtonRef = useRef<HTMLButtonElement>(null);
   const historyPopupRef = useRef<HTMLDivElement>(null);
+  const [wide, setWide] = useState(false);
+  useEffect(() => {
+    const media = window.matchMedia(wideScreen);
+    const update = () => setWide(media.matches);
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
   const [showSearchBar, setShowSearchBar] = useState(false);
   const searchBarRef = useRef<HTMLDivElement>(null);
-  const [downloadTaskCount, setDownloadTaskCount] = useState(0);
   const [simpleMode, setSimpleMode] = useState(false);
   const [isClient, setIsClient] = useState(false);
   // 用户自定义的菜单顺序（长按拖动调整后持久化到 localStorage）
@@ -75,41 +82,6 @@ const TopNav = ({ activePath }: TopNavProps) => {
     hidden: autoHideNavHidden,
     navRef,
   } = useNavAutoHide();
-  useEffect(() => {
-    const updateTaskCount = () => {
-      if (typeof window === 'undefined') return;
-      const saved = localStorage.getItem('downloadTasks');
-      if (!saved) {
-        setDownloadTaskCount(0);
-        return;
-      }
-      try {
-        const tasks = JSON.parse(saved) as { status: string }[];
-        setDownloadTaskCount(
-          tasks.filter(
-            (t) =>
-              t.status === 'downloading' ||
-              t.status === 'paused' ||
-              t.status === 'waiting' ||
-              t.status === 'error'
-          ).length
-        );
-      } catch {
-        setDownloadTaskCount(0);
-      }
-    };
-    updateTaskCount();
-    const handler = () => updateTaskCount();
-    window.addEventListener('storage', handler);
-    window.addEventListener('downloadTasksUpdated', handler as EventListener);
-    return () => {
-      window.removeEventListener('storage', handler);
-      window.removeEventListener(
-        'downloadTasksUpdated',
-        handler as EventListener
-      );
-    };
-  }, []);
   useEffect(() => {
     setIsClient(true);
     if (typeof window !== 'undefined') {
@@ -181,7 +153,11 @@ const TopNav = ({ activePath }: TopNavProps) => {
   const handleSearch = (e: React.FormEvent) => {
     e.preventDefault();
     const q = searchQuery.trim();
-    if (!q) return;
+    searchInputRef.current?.blur();
+    if (!q) {
+      if (wide) router.push('/search');
+      return;
+    }
     addSearchHistory(q);
     if (pathname !== '/search') startLoading();
     const p = new URLSearchParams();
@@ -285,9 +261,18 @@ const TopNav = ({ activePath }: TopNavProps) => {
       </div>
       <div className='relative flex-1'>
         <form onSubmit={handleSearch} className='relative h-full'>
-          <Search className='top-nav__search-icon absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500' />
+          <button
+            type='submit'
+            aria-label='搜索'
+            className='absolute left-0 top-0 h-full w-12 hidden wide:grid place-items-center text-green-600'
+          >
+            <Search size={25} />
+          </button>
+          <Search className='wide:hidden top-nav__search-icon absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 dark:text-gray-500' />
           <input
             ref={searchInputRef}
+            aria-label='搜索影片'
+            enterKeyHint='search'
             type='text'
             value={searchQuery}
             onChange={handleInputChange}
@@ -397,7 +382,7 @@ const TopNav = ({ activePath }: TopNavProps) => {
       >
         <div className='top-nav__inner mx-auto h-full flex items-center'>
           {simpleMode ? (
-            <div className='absolute left-1/2 transform -translate-x-1/2'>
+            <div className='absolute left-1/2 transform -translate-x-1/2 wide:static wide:translate-x-0'>
               <Link
                 href='/'
                 className='flex items-center justify-center select-none hover:opacity-80 transition-opacity duration-200'
@@ -451,8 +436,15 @@ const TopNav = ({ activePath }: TopNavProps) => {
                       key={item.href}
                       href={item.href}
                       data-nav-key={item.href}
-                      onClick={() => {
+                      onClick={(event) => {
                         if (!isActive) startLoading();
+                        else if (wide) {
+                          event.preventDefault();
+                          document.body.scrollTo({
+                            top: 0,
+                            behavior: 'smooth',
+                          });
+                        }
                         setActive(item.href);
                       }}
                       data-active={isActive}
@@ -472,28 +464,9 @@ const TopNav = ({ activePath }: TopNavProps) => {
             </nav>
           </NavScrollContainer>
           <div className='ml-auto flex items-center justify-end flex-shrink-0'>
-            {showSearchBar && searchBarContent}
-            {!showSearchBar && searchButton}
+            {wide || showSearchBar ? searchBarContent : searchButton}
           </div>
-          {/* ========== 【已修复区域】 ========== */}
           <div className='flex items-center gap-1 flex-shrink-0 ml-2'>
-            <button
-              onClick={() => {
-                if (typeof window !== 'undefined') {
-                  window.dispatchEvent(new Event('showDownloadManager'));
-                }
-              }}
-              className='top-nav__btn-rigid text-gray-700 hover:bg-gray-100/50 hover:text-green-600 rounded-lg transition-colors duration-200 dark:text-gray-300 dark:hover:text-green-400 dark:hover:bg-gray-700/50'
-              title='下载管理器'
-            >
-              <Download className='top-nav__icon' />
-              {downloadTaskCount > 0 && (
-                <span className='top-nav__badge bg-red-500 text-white text-[10px] font-bold rounded-full h-4 w-4 flex items-center justify-center'>
-                  {downloadTaskCount > 99 ? '99+' : downloadTaskCount}
-                </span>
-              )}
-            </button>
-            {/* 外层改为div，移除onClick，ThemeToggle自带button与切换逻辑 */}
             <div className='top-nav__btn-rigid' title='切换主题'>
               <ThemeToggle />
             </div>
@@ -501,7 +474,6 @@ const TopNav = ({ activePath }: TopNavProps) => {
               <UserMenu />
             </div>
           </div>
-          {/* ==================================== */}
         </div>
       </header>
       {/* 自动隐藏时导航栏脱离文档流，用占位高度跟随显隐，让页面内容一起上移 / 下移 */}

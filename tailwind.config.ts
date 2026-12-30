@@ -1,6 +1,8 @@
 import type { Config } from 'tailwindcss';
 import defaultTheme from 'tailwindcss/defaultTheme';
 
+import { wideScreen } from './src/lib/playback-screen';
+
 const config: Config = {
   darkMode: 'class',
   content: [
@@ -11,6 +13,7 @@ const config: Config = {
   theme: {
     extend: {
       screens: {
+        wide: { raw: wideScreen },
         'mobile-landscape': {
           raw: '(orientation: landscape) and (max-height: 700px)',
         },

@@ -7,7 +7,7 @@
  * 1080p 分片，缓存命中率会直接掉到 0。
  */
 
-import { parseM3U8 } from '../m3u8-downloader';
+import { parseM3U8 } from '../playback-playlist';
 
 const MASTER = [
   '#EXTM3U',
@@ -41,6 +41,37 @@ beforeEach(() => {
 });
 
 describe('主播放列表选档（P1-6 × 片段预缓存）', () => {
+  it('预取只解析时长和字节范围，不额外请求媒体文件或密钥', async () => {
+    const playlist = [
+      '#EXTM3U',
+      '#EXT-X-KEY:METHOD=AES-128,URI="key.bin"',
+      '#EXTINF:4.5,',
+      '#EXT-X-BYTERANGE:100@0',
+      'clip.ts',
+      '#EXTINF:5,',
+      '#EXT-X-BYTERANGE:120',
+      'clip.ts',
+      '#EXT-X-ENDLIST',
+    ].join('\n');
+    const request = jest.fn(async () => ({
+      ok: true,
+      text: async () => playlist,
+    }));
+    (global as any).fetch = request;
+    const task = await parseM3U8('https://cdn.test/show/index.m3u8');
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(task.isLive).toBe(false);
+    expect(task.durationSecond).toBe(9.5);
+    expect(task.segmentDurations).toEqual([4.5, 5]);
+    expect(task.segmentByteRanges).toEqual([
+      { start: 0, end: 100 },
+      { start: 100, end: 220 },
+    ]);
+    expect(task.tsUrlList).toEqual(
+      Array(2).fill('https://cdn.test/show/clip.ts')
+    );
+  });
+
   it('不传偏好时取最高带宽（保持历史行为）', async () => {
     const task = await parseM3U8('http://cdn.test/master.m3u8');
     expect(task.url).toBe('http://cdn.test/v1080/index.m3u8');
