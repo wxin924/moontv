@@ -20,7 +20,12 @@ interface VideoInfo {
   hasError?: boolean; // 添加错误状态标识
 }
 
-interface EpisodeSelectorProps {
+export type SelectorTab = 'episodes' | 'sources';
+
+export interface EpisodeSelectorProps {
+  tab?: SelectorTab;
+  onTabChange?: (tab: SelectorTab) => void;
+  visible?: boolean;
   /** 总集数 */
   totalEpisodes: number;
   /** 每页显示多少集，默认 50 */
@@ -46,6 +51,9 @@ interface EpisodeSelectorProps {
  * 选集组件，支持分页、自动滚动聚焦当前分页标签，以及换源功能。
  */
 const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
+  tab,
+  onTabChange,
+  visible = true,
   totalEpisodes,
   episodesPerPage = 50,
   value = 1,
@@ -85,13 +93,20 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
 
   // 主要的 tab 状态：'episodes' 或 'sources'
   // 当只有一集时默认展示 "换源"，并隐藏 "选集" 标签
-  const [activeTab, setActiveTab] = useState<'episodes' | 'sources'>(
+  const [localTab, setLocalTab] = useState<SelectorTab>(
     totalEpisodes > 1 ? 'episodes' : 'sources'
   );
+  const activeTab = totalEpisodes > 1 ? tab ?? localTab : 'sources';
+  const setActiveTab = onTabChange ?? setLocalTab;
 
   // 当前分页索引（0 开始）
   const initialPage = Math.floor((value - 1) / episodesPerPage);
   const [currentPage, setCurrentPage] = useState<number>(initialPage);
+
+  // 从标题栏切集或自动连播跨过分页时，同步当前集所在的分组。
+  useEffect(() => {
+    setCurrentPage(Math.floor((value - 1) / episodesPerPage));
+  }, [value, episodesPerPage]);
 
   // 是否倒序显示
   const [descending, setDescending] = useState<boolean>(false);
@@ -189,6 +204,7 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
   useEffect(() => {
     const fetchVideoInfosInBatches = async () => {
       if (
+        !visible ||
         !optimizationEnabled || // 若关闭测速则直接退出
         activeTab !== 'sources' ||
         availableSources.length === 0
@@ -213,7 +229,7 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
 
     fetchVideoInfosInBatches();
     // 依赖项保持与之前一致
-  }, [activeTab, availableSources, getVideoInfo, optimizationEnabled]);
+  }, [activeTab, availableSources, getVideoInfo, optimizationEnabled, visible]);
 
   // 升序分页标签
   const categoriesAsc = useMemo(() => {
@@ -236,6 +252,7 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
   }, [categoriesAsc, descending]);
 
   const categoryContainerRef = useRef<HTMLDivElement>(null);
+  const selectedRef = useRef<HTMLButtonElement>(null);
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
   // 当分页切换时，将激活的分页标签滚动到视口中间
@@ -262,7 +279,20 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
         behavior: 'smooth',
       });
     }
-  }, [displayPage, pageCount]);
+  }, [activeTab, displayPage, pageCount, visible]);
+
+  useEffect(() => {
+    const button = selectedRef.current;
+    const grid = button?.parentElement;
+    if (button && grid && tab && visible) {
+      // 抽屉正在横向移动，只滚动选集网格，避免带动外层播放器。
+      const top =
+        button.getBoundingClientRect().top - grid.getBoundingClientRect().top;
+      if (top < 0 || top + button.offsetHeight > grid.clientHeight) {
+        grid.scrollTop += top;
+      }
+    }
+  }, [tab, visible, value, descending, currentPage]);
 
   // 处理换源tab点击，只在点击时才搜索
   const handleSourceTabClick = () => {
@@ -283,9 +313,9 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
 
   const handleEpisodeClick = useCallback(
     (episodeNumber: number) => {
-      onChange?.(episodeNumber);
+      if (episodeNumber !== value) onChange?.(episodeNumber - 1);
     },
-    [onChange]
+    [onChange, value]
   );
 
   const handleSourceClick = useCallback(
@@ -302,11 +332,12 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
   );
 
   return (
-    <div className='md:ml-2 px-4 py-0 h-full rounded-xl bg-black/10 dark:bg-white/5 flex flex-col border border-white/0 dark:border-white/30 overflow-hidden'>
+    <div className='episode-selector md:ml-2 wide:ml-0 px-4 py-0 h-full rounded-xl bg-black/10 dark:bg-white/5 flex flex-col border border-white/0 dark:border-white/30 overflow-hidden'>
       {/* 主要的 Tab 切换 - 无缝融入设计 */}
-      <div className='flex mb-1 -mx-6 flex-shrink-0'>
+      <div className='selector-tabs flex mb-1 -mx-6 flex-shrink-0'>
         {totalEpisodes > 1 && (
-          <div
+          <button
+            aria-pressed={activeTab === 'episodes'}
             onClick={() => setActiveTab('episodes')}
             className={`flex-1 py-3 px-6 text-center cursor-pointer transition-all duration-200 font-medium
               ${
@@ -317,9 +348,10 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
             `.trim()}
           >
             选集
-          </div>
+          </button>
         )}
-        <div
+        <button
+          aria-pressed={activeTab === 'sources'}
           onClick={handleSourceTabClick}
           className={`flex-1 py-3 px-6 text-center cursor-pointer transition-all duration-200 font-medium
             ${
@@ -330,7 +362,7 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
           `.trim()}
         >
           换源
-        </div>
+        </button>
       </div>
 
       {/* 选集 Tab 内容 */}
@@ -349,7 +381,7 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
                         buttonRefs.current[idx] = el;
                       }}
                       onClick={() => handleCategoryClick(idx)}
-                      className={`w-20 relative py-2 text-sm font-medium transition-colors whitespace-nowrap flex-shrink-0 text-center 
+                      className={`w-20 relative py-2 text-sm wide:h-12 wide:text-base font-medium transition-colors whitespace-nowrap flex-shrink-0 text-center
                         ${
                           isActive
                             ? 'text-green-500 dark:text-green-400'
@@ -368,14 +400,15 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
             </div>
             {/* 向上/向下按钮 */}
             <button
-              className='flex-shrink-0 w-8 h-8 rounded-md flex items-center justify-center text-gray-700 hover:text-green-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:text-green-400 dark:hover:bg-white/20 transition-colors transform translate-y-[-4px]'
+              aria-label={descending ? '切换为正序' : '切换为倒序'}
+              className='flex-shrink-0 w-8 h-8 wide:w-12 wide:h-12 rounded-md flex items-center justify-center text-gray-700 hover:text-green-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:text-green-400 dark:hover:bg-white/20 transition-colors transform translate-y-[-4px] wide:translate-y-0'
               onClick={() => {
                 // 切换集数排序（正序/倒序）
                 setDescending((prev) => !prev);
               }}
             >
               <svg
-                className='w-4 h-4'
+                className='w-4 h-4 wide:w-6 wide:h-6'
                 fill='none'
                 stroke='currentColor'
                 viewBox='0 0 24 24'
@@ -391,7 +424,7 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
           </div>
 
           {/* 集数网格 */}
-          <div className='grid grid-cols-[repeat(auto-fill,minmax(40px,1fr))] auto-rows-[40px] gap-x-3 gap-y-3 overflow-y-auto h-full pb-4'>
+          <div className='episode-grid grid grid-cols-[repeat(auto-fill,minmax(40px,1fr))] auto-rows-[40px] gap-x-3 gap-y-3 overflow-y-auto h-full pb-4 wide:grid-cols-[repeat(auto-fill,minmax(52px,1fr))] wide:auto-rows-[52px] wide:overscroll-contain'>
             {(() => {
               const len = currentEnd - currentStart + 1;
               const episodes = Array.from({ length: len }, (_, i) =>
@@ -403,8 +436,10 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
               return (
                 <button
                   key={episodeNumber}
-                  onClick={() => handleEpisodeClick(episodeNumber - 1)}
-                  className={`h-10 flex items-center justify-center text-sm font-medium rounded-md transition-all duration-200 
+                  ref={isActive ? selectedRef : undefined}
+                  aria-current={isActive ? 'true' : undefined}
+                  onClick={() => handleEpisodeClick(episodeNumber)}
+                  className={`h-10 wide:h-full wide:text-lg flex items-center justify-center text-sm font-medium rounded-md transition-all duration-200
                     ${
                       isActive
                         ? 'bg-green-500 text-white shadow-lg shadow-green-500/25 dark:bg-green-600'
@@ -421,7 +456,7 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
 
       {/* 换源 Tab 内容 */}
       {activeTab === 'sources' && (
-        <div className='flex flex-col h-full mt-4'>
+        <div className='flex flex-col h-full mt-4 wide:min-h-0'>
           {sourceSearchLoading && (
             <div className='flex items-center justify-center py-8'>
               <div className='animate-spin rounded-full h-8 w-8 border-b-2 border-green-500'></div>
@@ -458,8 +493,8 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
           {!sourceSearchLoading &&
             !sourceSearchError &&
             availableSources.length > 0 && (
-              <div className='flex-1 overflow-y-auto space-y-2 pb-20'>
-                {availableSources
+              <div className='flex-1 overflow-y-auto space-y-2 pb-20 wide:pb-4 wide:overscroll-contain'>
+                {[...availableSources]
                   .sort((a, b) => {
                     const aIsCurrent =
                       a.source?.toString() === currentSource?.toString() &&
@@ -478,10 +513,11 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
                     return (
                       <div
                         key={`${source.source}-${source.id}`}
+                        aria-current={isCurrentSource ? 'true' : undefined}
                         onClick={() =>
                           !isCurrentSource && handleSourceClick(source)
                         }
-                        className={`flex items-start gap-3 px-2 py-3 rounded-lg transition-all select-none duration-200 relative
+                        className={`source-row flex items-start gap-3 px-2 py-3 rounded-lg transition-all select-none duration-200 relative
                       ${
                         isCurrentSource
                           ? 'bg-green-500/10 dark:bg-green-500/20 border-green-500/30 border'
@@ -610,7 +646,7 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
                         );
                       }
                     }}
-                    className='w-full text-center text-xs text-gray-500 dark:text-gray-400 hover:text-green-500 dark:hover:text-green-400 transition-colors py-2'
+                    className='w-full text-center text-xs wide:text-base wide:min-h-12 text-gray-500 dark:text-gray-400 hover:text-green-500 dark:hover:text-green-400 transition-colors py-2'
                   >
                     影片匹配有误？点击去搜索
                   </button>

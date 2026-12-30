@@ -211,10 +211,11 @@ function SearchPageClient() {
     }
   };
 
-  const handleSearch = (e: React.FormEvent) => {
+  const handleSearch = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const trimmed = searchQuery.trim().replace(/\s+/g, ' ');
     if (!trimmed) return;
+    e.currentTarget.querySelector('input')?.blur();
 
     // 回显搜索框
     setSearchQuery(trimmed);
@@ -245,26 +246,38 @@ function SearchPageClient() {
 
   return (
     <PageLayout activePath='/search'>
-      <div className='px-4 sm:px-10 py-4 sm:py-8 overflow-visible mb-10'>
+      <div className='px-4 sm:px-10 py-4 sm:py-8 overflow-visible mb-10 wide:py-1 wide:px-16'>
         {/* 搜索框 */}
-        <div className='mb-8'>
-          <form onSubmit={handleSearch} className='max-w-2xl mx-auto'>
-            <div className='relative'>
+        <div className='mb-8 wide:mb-3'>
+          <form
+            onSubmit={handleSearch}
+            className='max-w-2xl mx-auto wide:flex wide:gap-3 wide:max-w-[70%]'
+          >
+            <div className='relative wide:flex-1'>
               <Search className='absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-gray-400 dark:text-gray-500' />
               <input
                 id='searchInput'
                 type='text'
+                enterKeyHint='search'
+                aria-label='搜索电影、电视剧'
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder='搜索电影、电视剧...'
-                className='w-full h-12 rounded-lg bg-gray-50/80 py-3 pl-10 pr-4 text-sm text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-400 focus:bg-white border border-gray-200/50 shadow-sm dark:bg-gray-800 dark:text-gray-300 dark:placeholder-gray-500 dark:focus:bg-gray-700 dark:border-gray-700'
+                className='w-full h-12 wide:h-14 wide:text-lg rounded-lg bg-gray-50/80 py-3 pl-10 pr-4 text-sm text-gray-700 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-green-400 focus:bg-white border border-gray-200/50 shadow-sm dark:bg-gray-800 dark:text-gray-300 dark:placeholder-gray-500 dark:focus:bg-gray-700 dark:border-gray-700'
               />
             </div>
+            <button
+              type='submit'
+              className='hidden wide:block h-14 px-8 text-lg text-white rounded-lg bg-green-600 active:bg-green-700 disabled:opacity-50'
+              disabled={!searchQuery.trim() || isLoading}
+            >
+              搜索
+            </button>
           </form>
         </div>
 
         {/* 搜索结果或搜索历史 */}
-        <div className='max-w-[95%] mx-auto mt-12 overflow-visible'>
+        <div className='max-w-[95%] mx-auto mt-12 overflow-visible wide:mt-3 wide:max-w-none'>
           {isLoading ? (
             <div className='flex justify-center items-center h-40'>
               <div className='animate-spin rounded-full h-8 w-8 border-b-2 border-green-500'></div>
@@ -272,12 +285,12 @@ function SearchPageClient() {
           ) : showResults ? (
             <section className='mb-12'>
               {/* 标题 + 聚合开关 */}
-              <div className='mb-8 flex items-center justify-between'>
+              <div className='mb-8 flex items-center justify-between wide:mb-3'>
                 <h2 className='text-xl font-bold text-gray-800 dark:text-gray-200'>
                   搜索结果
                 </h2>
                 {/* 聚合开关 */}
-                <label className='flex items-center gap-2 cursor-pointer select-none'>
+                <label className='flex items-center gap-2 cursor-pointer select-none wide:min-h-12 wide:px-3'>
                   <span className='text-sm text-gray-700 dark:text-gray-300'>
                     聚合
                   </span>
@@ -297,7 +310,7 @@ function SearchPageClient() {
               </div>
               <div
                 key={`search-results-${viewMode}`}
-                className='justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'
+                className='poster-grid justify-start grid grid-cols-3 gap-x-2 gap-y-14 sm:gap-y-20 px-0 sm:px-2 sm:grid-cols-[repeat(auto-fill,_minmax(11rem,_1fr))] sm:gap-x-8'
               >
                 {viewMode === 'agg'
                   ? aggregatedResults.map(([mapKey, group]) => {
@@ -322,7 +335,7 @@ function SearchPageClient() {
                       >
                         <VideoCard
                           id={item.id}
-                          title={item.title + ' ' + item.type_name}
+                          title={item.title}
                           poster={item.poster}
                           episodes={item.episodes.length}
                           source={item.source}
@@ -356,7 +369,7 @@ function SearchPageClient() {
                     onClick={() => {
                       clearSearchHistory(); // 事件监听会自动更新界面
                     }}
-                    className='ml-3 text-sm text-gray-500 hover:text-red-500 transition-colors dark:text-gray-400 dark:hover:text-red-500'
+                    className='ml-3 text-sm text-gray-500 hover:text-red-500 transition-colors dark:text-gray-400 dark:hover:text-red-500 wide:text-base wide:h-12 wide:min-w-12'
                   >
                     清空
                   </button>
@@ -364,7 +377,10 @@ function SearchPageClient() {
               </h2>
               <div className='flex flex-wrap gap-2'>
                 {searchHistory.map((item) => (
-                  <div key={item} className='relative group'>
+                  <div
+                    key={item}
+                    className='relative group wide:flex wide:items-center wide:max-w-full wide:bg-gray-500/10 wide:rounded-full'
+                  >
                     <button
                       onClick={() => {
                         setSearchQuery(item);
@@ -372,7 +388,7 @@ function SearchPageClient() {
                           `/search?q=${encodeURIComponent(item.trim())}`
                         );
                       }}
-                      className='px-4 py-2 bg-gray-500/10 hover:bg-gray-300 rounded-full text-sm text-gray-700 transition-colors duration-200 dark:bg-gray-700/50 dark:hover:bg-gray-600 dark:text-gray-300'
+                      className='px-4 py-2 bg-gray-500/10 hover:bg-gray-300 rounded-full text-sm text-gray-700 transition-colors duration-200 dark:bg-gray-700/50 dark:hover:bg-gray-600 dark:text-gray-300 wide:min-h-12 wide:text-base wide:truncate wide:bg-transparent'
                     >
                       {item}
                     </button>
@@ -384,9 +400,9 @@ function SearchPageClient() {
                         e.preventDefault();
                         deleteSearchHistory(item); // 事件监听会自动更新界面
                       }}
-                      className='absolute -top-1 -right-1 w-4 h-4 opacity-0 group-hover:opacity-100 bg-gray-400 hover:bg-red-500 text-white rounded-full flex items-center justify-center text-[10px] transition-colors'
+                      className='absolute -top-1 -right-1 w-4 h-4 opacity-0 group-hover:opacity-100 bg-gray-400 hover:bg-red-500 text-white rounded-full flex items-center justify-center text-[10px] transition-colors wide:static wide:shrink-0 wide:w-12 wide:h-12 wide:opacity-100 wide:bg-transparent wide:text-gray-500 dark:wide:text-gray-300'
                     >
-                      <X className='w-3 h-3' />
+                      <X className='w-3 h-3 wide:w-5 wide:h-5' />
                     </button>
                   </div>
                 ))}

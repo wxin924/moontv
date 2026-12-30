@@ -278,7 +278,7 @@ const DoubanCustomSelector: React.FC<DoubanCustomSelectorProps> = ({
   return (
     <div className='space-y-4 sm:space-y-6'>
       {/* 两级选择器包装 */}
-      <div className='space-y-3 sm:space-y-4'>
+      <div className='filter-groups space-y-3 sm:space-y-4 wide:space-y-0'>
         {/* 一级选择器 */}
         <div className='flex flex-col sm:flex-row sm:items-center gap-2'>
           <span className='text-xs sm:text-sm font-medium text-gray-600 dark:text-gray-400 min-w-[48px]'>

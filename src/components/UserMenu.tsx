@@ -320,7 +320,7 @@ export const UserMenu: React.FC = () => {
       />
 
       {/* 菜单面板 */}
-      <div className='fixed top-14 right-4 w-56 bg-white dark:bg-gray-900 rounded-lg shadow-xl z-[1001] border border-gray-200/50 dark:border-gray-700/50 overflow-hidden select-none'>
+      <div className='user-panel fixed top-14 right-4 w-56 wide:top-20 wide:w-72 bg-white dark:bg-gray-900 rounded-lg shadow-xl z-[1001] border border-gray-200/50 dark:border-gray-700/50 overflow-hidden select-none'>
         {/* 用户信息区域 */}
         <div className='px-3 py-2.5 border-b border-gray-200 dark:border-gray-700 bg-gradient-to-r from-gray-50 to-gray-100/50 dark:from-gray-800 dark:to-gray-800/50'>
           <div className='space-y-1'>
@@ -439,7 +439,7 @@ export const UserMenu: React.FC = () => {
       />
 
       {/* 设置面板 */}
-      <div className='fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white dark:bg-gray-900 rounded-xl shadow-xl z-[1001] p-6'>
+      <div className='user-panel fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md wide:max-w-4xl bg-white dark:bg-gray-900 rounded-xl shadow-xl z-[1001] p-6'>
         {/* 标题栏 */}
         <div className='flex items-center justify-between mb-6'>
           <div className='flex items-center gap-3'>
@@ -456,7 +456,7 @@ export const UserMenu: React.FC = () => {
           </div>
           <button
             onClick={handleCloseSettings}
-            className='w-8 h-8 p-1 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors'
+            className='w-8 h-8 p-1 wide:p-3 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors'
             aria-label='Close'
           >
             <X className='w-full h-full' />
@@ -464,7 +464,7 @@ export const UserMenu: React.FC = () => {
         </div>
 
         {/* 设置项 */}
-        <div className='space-y-6'>
+        <div className='space-y-6 wide:grid wide:grid-cols-2 wide:space-y-0 wide:gap-x-10 wide:gap-y-4 wide:[&_h4]:text-base wide:[&_p]:text-sm'>
           {/* 默认聚合搜索结果 */}
           <div className='flex items-center justify-between'>
             <div>
@@ -514,7 +514,7 @@ export const UserMenu: React.FC = () => {
           </div>
 
           {/* 分割线 */}
-          <div className='border-t border-gray-200 dark:border-gray-700'></div>
+          <div className='border-t border-gray-200 dark:border-gray-700 wide:col-span-2'></div>
 
           {/* 豆瓣代理开关 */}
           <div className='flex items-center justify-between'>
@@ -541,7 +541,7 @@ export const UserMenu: React.FC = () => {
           </div>
 
           {/* 豆瓣代理地址设置 */}
-          <div className='space-y-3'>
+          <div className='space-y-3 wide:row-start-4'>
             <div>
               <h4 className='text-sm font-medium text-gray-700 dark:text-gray-300'>
                 豆瓣代理地址
@@ -565,7 +565,7 @@ export const UserMenu: React.FC = () => {
           </div>
 
           {/* 分割线 */}
-          <div className='border-t border-gray-200 dark:border-gray-700'></div>
+          <div className='border-t border-gray-200 dark:border-gray-700 wide:hidden'></div>
 
           {/* 图片代理开关 */}
           <div className='flex items-center justify-between'>
@@ -592,7 +592,7 @@ export const UserMenu: React.FC = () => {
           </div>
 
           {/* 图片代理地址设置 */}
-          <div className='space-y-3'>
+          <div className='space-y-3 wide:row-start-4'>
             <div>
               <h4 className='text-sm font-medium text-gray-700 dark:text-gray-300'>
                 图片代理地址
@@ -636,7 +636,7 @@ export const UserMenu: React.FC = () => {
       />
 
       {/* 修改密码面板 */}
-      <div className='fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white dark:bg-gray-900 rounded-xl shadow-xl z-[1001] p-6'>
+      <div className='user-panel fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-md bg-white dark:bg-gray-900 rounded-xl shadow-xl z-[1001] p-6'>
         {/* 标题栏 */}
         <div className='flex items-center justify-between mb-6'>
           <h3 className='text-xl font-bold text-gray-800 dark:text-gray-200'>
@@ -644,7 +644,7 @@ export const UserMenu: React.FC = () => {
           </h3>
           <button
             onClick={handleCloseChangePassword}
-            className='w-8 h-8 p-1 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors'
+            className='w-8 h-8 p-1 wide:p-3 rounded-full flex items-center justify-center text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors'
             aria-label='Close'
           >
             <X className='w-full h-full' />
@@ -724,7 +724,7 @@ export const UserMenu: React.FC = () => {
       <div className='relative'>
         <button
           onClick={handleMenuClick}
-          className='w-10 h-10 p-2 rounded-full flex items-center justify-center text-gray-600 hover:bg-gray-200/50 dark:text-gray-300 dark:hover:bg-gray-700/50 transition-colors'
+          className='w-10 h-10 wide:h-12 wide:w-12 wide:p-3 p-2 rounded-full flex items-center justify-center text-gray-600 hover:bg-gray-200/50 dark:text-gray-300 dark:hover:bg-gray-700/50 transition-colors'
           aria-label='User Menu'
         >
           <User className='w-full h-full' />

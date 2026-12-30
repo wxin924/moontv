@@ -1,6 +1,7 @@
 /* eslint-disable no-console */
 'use client';
 
+import Link from 'next/link';
 import { useEffect, useState } from 'react';
 
 import type { PlayRecord } from '@/lib/db.client';
@@ -14,10 +15,13 @@ import ScrollableRow from '@/components/ScrollableRow';
 import VideoCard from '@/components/VideoCard';
 
 interface ContinueWatchingProps {
-  className?: string;
+  history?: boolean;
 }
 
-export default function ContinueWatching({ className }: ContinueWatchingProps) {
+export default function ContinueWatching({
+  history = false,
+}: ContinueWatchingProps) {
+  const [editing, setEditing] = useState(false);
   const [playRecords, setPlayRecords] = useState<
     (PlayRecord & { key: string })[]
   >([]);
@@ -70,7 +74,11 @@ export default function ContinueWatching({ className }: ContinueWatchingProps) {
 
   // 如果没有播放记录，则不渲染组件
   if (!loading && playRecords.length === 0) {
-    return null;
+    return history ? (
+      <div className='py-20 text-center text-xl text-gray-500 dark:text-gray-400'>
+        暂无观看记录
+      </div>
+    ) : null;
   }
 
   // 计算播放进度百分比
@@ -85,25 +93,45 @@ export default function ContinueWatching({ className }: ContinueWatchingProps) {
     return { source, id };
   };
 
+  const List = history ? HistoryGrid : ScrollableRow;
   return (
-    <section className={`mb-8 ${className || ''}`}>
-      <div className='mb-4 flex items-center justify-between'>
-        <h2 className='text-xl font-bold text-gray-800 dark:text-gray-200'>
-          继续观看
+    <section className='mb-8 wide:mb-3'>
+      <div className='mb-4 flex items-center gap-4 wide:mb-0 wide:h-16'>
+        <h2 className='mr-auto text-xl font-bold text-gray-800 dark:text-gray-200 wide:text-2xl'>
+          {history ? '观看历史' : '继续观看'}
         </h2>
+        {history ? (
+          <button
+            className='h-14 px-5 text-lg font-medium text-green-600 dark:text-green-400'
+            onClick={() => setEditing(!editing)}
+          >
+            {editing ? '完成' : '管理记录'}
+          </button>
+        ) : (
+          <Link
+            href='/?tab=history'
+            className='hidden wide:flex items-center h-14 px-2 text-lg text-gray-500 dark:text-gray-400'
+          >
+            全部记录
+          </Link>
+        )}
         {!loading && playRecords.length > 0 && (
           <button
-            className='text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200'
+            className={`text-sm text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 wide:text-lg wide:h-14 wide:px-4 ${
+              !history || !editing ? 'wide:hidden' : ''
+            }`}
             onClick={async () => {
+              if (!window.confirm('确定清空全部观看记录吗？')) return;
               await clearAllPlayRecords();
               setPlayRecords([]);
+              setEditing(false);
             }}
           >
             清空
           </button>
         )}
       </div>
-      <ScrollableRow>
+      <List>
         {loading
           ? // 加载状态显示灰色占位数据
             Array.from({ length: 6 }).map((_, index) => (
@@ -111,7 +139,7 @@ export default function ContinueWatching({ className }: ContinueWatchingProps) {
                 key={index}
                 className='min-w-[96px] w-24 sm:min-w-[180px] sm:w-44'
               >
-                <div className='relative aspect-[2/3] w-full overflow-hidden rounded-lg bg-gray-200 animate-pulse dark:bg-gray-800'>
+                <div className='relative aspect-[2/3] wide:aspect-video w-full overflow-hidden rounded-lg bg-gray-200 animate-pulse dark:bg-gray-800'>
                   <div className='absolute inset-0 bg-gray-300 dark:bg-gray-700'></div>
                 </div>
                 <div className='mt-2 h-4 bg-gray-200 rounded animate-pulse dark:bg-gray-800'></div>
@@ -127,6 +155,7 @@ export default function ContinueWatching({ className }: ContinueWatchingProps) {
                   className='min-w-[96px] w-24 sm:min-w-[180px] sm:w-44'
                 >
                   <VideoCard
+                    editingHistory={history && editing}
                     id={id}
                     title={record.title}
                     poster={record.cover}
@@ -148,7 +177,15 @@ export default function ContinueWatching({ className }: ContinueWatchingProps) {
                 </div>
               );
             })}
-      </ScrollableRow>
+      </List>
     </section>
+  );
+}
+
+function HistoryGrid({ children }: { children: React.ReactNode }) {
+  return (
+    <div className='poster-grid grid grid-cols-3 gap-4 sm:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] [&>div]:w-full [&>div]:min-w-0'>
+      {children}
+    </div>
   );
 }

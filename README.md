@@ -1,4 +1,26 @@
-# MoonTV
+# MoonTV 超宽触屏版
+
+本分支 `touch-v3` 基于 [samqin123/MoonTV](https://github.com/samqin123/MoonTV/tree/c0bba763d16fb5cd830a808d58329025337491cf)，适配 **1920×720** 和 **2488×720**。点影片进入沉浸式播放，轻触画面可呼出操作栏，选集和换源面板从右侧滑出。[查看触屏操作说明](#超宽触屏)
+
+## 用 1Panel 更新现有部署
+
+1. 先备份原编排、配置文件和数据库，记录旧镜像名。保留旧镜像，构建期间不用停止服务。
+2. 在安装 MoonTV 的服务器上打开 1Panel 主机终端，执行下面的命令。构建需要访问 GitHub、Docker Hub 和 npm。已改用系统字体，不需要连接 Google Fonts。
+
+   ```bash
+   docker build -t moontv:touch-v3 'https://github.com/wxin924/moontv.git#touch-v3'
+   ```
+
+3. 构建成功后，如果原编排来自 1Panel，打开「容器 → 编排」编辑原项目。只在 MoonTV 服务下修改镜像配置，保留原端口、环境变量、挂载、网络和数据库服务。避免重复写入同名字段。
+
+   ```yaml
+   image: moontv:touch-v3
+   pull_policy: never
+   ```
+
+4. 保存并重新部署，确认容器日志和登录页正常。继续用原网址访问，检查收藏和播放记录。出现问题可恢复旧编排并重新部署。使用浏览器本地存储时，不要清除站点数据。
+
+此镜像在本机构建。应用商店安装的实例需要从应用设置或原 Compose 文件维护，普通容器需要用相同端口、环境变量和挂载重新创建。若使用其他版本的 MoonTV，尤其是 Kvrocks 存储，请先在隔离环境验证兼容性。下方示例适用于新安装。
 
 <div align="center">
   <img src="public/logo.png" alt="LibreTV Logo" width="120">
@@ -44,6 +66,7 @@
 - [环境变量](#环境变量)
 - [配置说明](#配置说明)
 - [管理员配置](#管理员配置)
+- [超宽触屏](#超宽触屏)
 - [AndroidTV 使用](#AndroidTV-使用)
 - [Roadmap](#roadmap)
 - [安全与隐私提醒](#安全与隐私提醒)
@@ -131,12 +154,12 @@
 #### 1. 直接运行（最简单，localstorage）
 
 ```bash
-# 拉取预构建镜像
-docker pull ghcr.io/senshinya/moontv:latest
+# 在 touch-v3 分支的项目根目录中构建
+docker build -t moontv:touch-v3 .
 
 # 运行容器
 # -d: 后台运行  -p: 映射端口 3000 -> 3000
-docker run -d --name moontv -p 3000:3000 --env PASSWORD=your_password ghcr.io/senshinya/moontv:latest
+docker run -d --name moontv -p 3000:3000 --env PASSWORD=your_password moontv:touch-v3
 ```
 
 访问 `http://服务器 IP:3000` 即可。（需自行到服务器控制台放通 `3000` 端口）
@@ -150,7 +173,8 @@ docker run -d --name moontv -p 3000:3000 --env PASSWORD=your_password ghcr.io/se
 ```yaml
 services:
   moontv:
-    image: ghcr.io/senshinya/moontv:latest
+    image: moontv:touch-v3
+    pull_policy: never
     container_name: moontv
     restart: unless-stopped
     ports:
@@ -167,7 +191,8 @@ services:
 ```yaml
 services:
   moontv-core:
-    image: ghcr.io/senshinya/moontv:latest
+    image: moontv:touch-v3
+    pull_policy: never
     container_name: moontv
     restart: unless-stopped
     ports:
@@ -198,12 +223,6 @@ networks:
   moontv-network:
     driver: bridge
 ```
-
-## 自动同步最近更改
-
-建议在 fork 的仓库中启用本仓库自带的 GitHub Actions 自动同步功能（见 `.github/workflows/sync.yml`）。
-
-如需手动同步主仓库更新，也可以使用 GitHub 官方的 [Sync fork](https://docs.github.com/cn/github/collaborating-with-issues-and-pull-requests/syncing-a-fork) 功能。
 
 ## 环境变量
 
@@ -279,6 +298,19 @@ MoonTV 支持标准的苹果 CMS V10 API 格式。
 设置环境变量 USERNAME 和 PASSWORD 即为站长用户，站长可设置用户为管理员
 
 站长或管理员访问 `/admin` 即可进行管理员配置
+
+## 超宽触屏
+
+网页端支持 **1920×720** 和 **2488×720** 横屏。打开网站即可使用，无需设置环境变量。布局按浏览器可用区域切换，触发条件是宽度至少 1024 CSS 像素、高度不超过 820 CSS 像素，且宽高比至少为 2.2。
+
+- 浏览页面时，顶部保留频道、收藏夹、搜索和观看历史。点当前频道可回到顶部，点搜索图标可打开搜索页。
+- 推荐大图和下方片单均可横滑或点箭头翻页。1920×720 每排显示 4 张大图或 8 张普通卡片，2488×720 每排显示 5 张大图或 10 张普通卡片。竖版海报按比例裁成横图。
+- 点封面或片名进入播放，收藏按钮与封面分开。删除记录时，先点顶栏的历史图标，再点「管理记录」。清空历史和收藏前需要确认。
+- 点影片进入沉浸式播放。浏览器允许时自动进入系统全屏，否则铺满网页。视频保持原始比例，两侧可能出现黑边。
+- 轻触画面可显示或隐藏操作栏，播放时 4 秒无操作会自动隐藏。用左下角按钮暂停、继续播放或切换上下集。浏览器限制自动播放时，点播放键启动。
+- 点右下角「选集」或「换源」从右侧滑出面板，选择后面板自动收起。单集影片仅显示换源。点面板外、关闭按钮或按 Esc 可关闭，左上角返回上一页。
+
+如果没有出现超宽布局，请检查浏览器缩放和系统显示比例。全屏并使用 100% 缩放可获得更多可用空间。
 
 ## AndroidTV 使用
 

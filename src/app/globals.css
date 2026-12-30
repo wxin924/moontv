@@ -174,3 +174,317 @@ div[data-media-provider] video {
     display: none !important;
   }
 }
+
+/* 兼顾纯触控和带鼠标的超宽屏，不依赖设备上报的 pointer 类型。 */
+@screen wide {
+  :root {
+    --browse-header-height: clamp(72px, 12vh, 92px);
+  }
+
+  button,
+  a,
+  .video-card,
+  label {
+    touch-action: manipulation;
+  }
+
+  [data-sidebar] a[data-active] {
+    min-height: 56px;
+    font-size: 18px;
+  }
+
+  [data-sidebar] button {
+    width: 48px;
+    height: 48px;
+  }
+
+  [data-sidebar] svg,
+  [data-sidebar] a[data-active] > div {
+    width: 22px;
+    height: 22px;
+  }
+
+  [data-sidebar-collapsed] [data-sidebar] a[data-active] {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .user-panel {
+    max-height: calc(100vh - 5rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .filter-groups {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 40px;
+  }
+
+  .filter-groups > div {
+    max-width: 100%;
+  }
+
+  .user-panel button,
+  .user-panel label,
+  .user-panel input:not([type='checkbox']),
+  .filter-panel button {
+    min-width: 48px;
+    min-height: 48px;
+    font-size: 16px;
+  }
+
+  /* 顶栏与内容对齐，常用入口在上下滚动时始终可见。 */
+  .browse-header {
+    height: var(--browse-header-height);
+    padding: 0 64px;
+    gap: 12px;
+    color: #354156;
+    background: #f3f8fc;
+    user-select: none;
+  }
+
+  .browse-header + main {
+    --columns: 4;
+    background: linear-gradient(#f3f8fc, #eaf1f7);
+    min-height: calc(100vh - var(--browse-header-height));
+  }
+
+  .dark .browse-header,
+  .dark .browse-header + main {
+    background: #10151d;
+    color: #e2e8f0;
+  }
+
+  .wide-brand {
+    align-items: center;
+    gap: 6px;
+    max-width: 16vw;
+    min-height: 56px;
+    color: #08a35a;
+    font-size: clamp(24px, 1.7vw, 34px);
+    font-weight: 800;
+    letter-spacing: -1px;
+  }
+
+  .wide-brand svg {
+    flex: none;
+  }
+
+  .wide-channels {
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    padding: 0 12px;
+    gap: clamp(8px, 1.8vw, 52px);
+    overscroll-behavior-x: contain;
+  }
+
+  .wide-channels a {
+    display: flex;
+    position: relative;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    min-height: 60px;
+    min-width: clamp(80px, 6vw, 150px);
+    padding: 0 12px;
+    font-size: clamp(20px, 1.32vw, 28px);
+    font-weight: 500;
+    border-radius: 12px;
+  }
+
+  .browse-header [aria-current='page'] {
+    font-weight: 700;
+    color: #07864b;
+  }
+
+  .dark .browse-header [aria-current='page'],
+  .dark .wide-brand {
+    color: #42dc93;
+  }
+
+  .wide-channels [aria-current='page']::after {
+    content: '';
+    position: absolute;
+    bottom: 1px;
+    width: 32px;
+    height: 4px;
+    background: currentColor;
+    border-radius: 4px;
+  }
+
+  .wide-search {
+    width: clamp(228px, 18vw, 420px);
+    height: 56px;
+    align-items: center;
+    border-radius: 32px;
+    box-shadow: inset 0 0 0 1px rgba(110, 130, 150, 0.14);
+  }
+
+  .wide-search:focus-within {
+    box-shadow: 0 0 0 2px #16b46e;
+  }
+
+  .wide-search input {
+    flex: 1;
+    min-width: 0;
+    padding: 0 0 0 24px;
+    height: 100%;
+    font-size: 20px;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+  }
+
+  .dark .wide-search input::placeholder {
+    color: #aebacd;
+  }
+
+  .wide-history,
+  .browse-header button,
+  .card-action {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    flex-shrink: 0;
+    border-radius: 50%;
+  }
+
+  .wide-search button {
+    color: #0aac63;
+  }
+
+  .browse-header a:active,
+  .browse-header button:active,
+  .card-action:active {
+    background-color: rgba(16, 185, 129, 0.16);
+  }
+
+  /* 主推区每张占两列，普通横图与下方网格沿用同一列宽。 */
+  @media (min-width: 1320px) {
+    .browse-header + main {
+      --columns: 6;
+    }
+  }
+
+  @media (min-width: 1740px) {
+    .browse-header + main {
+      --columns: 8;
+    }
+  }
+
+  @media (min-width: 2220px) {
+    .browse-header + main {
+      --columns: 10;
+    }
+  }
+
+  @media (max-width: 1319px) {
+    .browse-header {
+      gap: 4px;
+      padding: 0 24px;
+    }
+    .wide-channels {
+      gap: 4px;
+      padding: 0;
+    }
+    .wide-channels a {
+      min-width: 68px;
+      padding: 0 8px;
+    }
+  }
+
+  .shelf-track {
+    --gap: 16px;
+    --cards: var(--columns);
+    gap: var(--gap);
+  }
+
+  .feature-track {
+    --cards: calc(var(--columns) / 2);
+  }
+
+  .shelf-track > div {
+    flex: none;
+    min-width: 0;
+    width: calc((100% + var(--gap)) / var(--cards) - var(--gap));
+    scroll-snap-align: start;
+  }
+
+  .feature-card {
+    display: block;
+    position: relative;
+    width: 100%;
+    aspect-ratio: 16/9;
+    overflow: hidden;
+    text-align: left;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #244059, #102526);
+    user-select: none;
+  }
+
+  .feature-caption {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    color: #fff;
+    font-size: clamp(22px, 1.42vw, 30px);
+    padding: 20px 22px;
+    background: linear-gradient(transparent 30%, rgba(4, 11, 20, 0.89));
+  }
+
+  main .poster-grid {
+    grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+    gap: 18px 16px;
+    padding: 0;
+  }
+
+  .poster-grid > div {
+    min-width: 0;
+  }
+
+  /* 触摸结束后浏览器可能保留 :hover，避免按钮跟随卡片放大、移位。 */
+  main .video-card:hover {
+    transform: none;
+    z-index: auto;
+  }
+
+  .feature-card:active,
+  main .video-card:active {
+    transform: scale(0.97);
+    transition-duration: 80ms;
+  }
+
+  /* ArtPlayer 通过这些变量控制图标周围的点击区域和进度条。 */
+  .playback-video .art-video-player {
+    --art-control-height: 56px;
+    --art-control-icon-size: 40px;
+    --art-bottom-height: 120px;
+    --art-bottom-gap: 0px;
+    --art-indicator-size: 22px;
+    --art-lock-size: 48px;
+    --art-control-opacity: 1;
+  }
+
+  .playback-video video {
+    object-fit: contain;
+  }
+
+  /* 加大拖动区，保留细进度线。只在进度条上阻止浏览器接管滑动。 */
+  .playback-video .art-progress {
+    touch-action: none;
+  }
+
+  .playback-video .art-control-progress {
+    min-height: 48px;
+  }
+
+  .playback-video .art-control-progress-inner {
+    max-height: 8px;
+  }
+}

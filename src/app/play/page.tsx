@@ -8,6 +8,8 @@ import { Heart } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 
+import './immersive.css';
+
 import {
   deleteFavorite,
   deletePlayRecord,
@@ -21,10 +23,12 @@ import {
   saveSkipConfig,
   subscribeToDataUpdates,
 } from '@/lib/db.client';
+import { isWidePlayback, leavePlaybackFullscreen } from '@/lib/playback-screen';
 import { SearchResult } from '@/lib/types';
 import { getVideoResolutionFromM3u8, processImageUrl } from '@/lib/utils';
 
 import EpisodeSelector from '@/components/EpisodeSelector';
+import ImmersivePlayer, { PlaybackBack } from '@/components/ImmersivePlayer';
 import PageLayout from '@/components/PageLayout';
 
 // 扩展 HTMLVideoElement 类型以支持 hls 属性
@@ -32,6 +36,30 @@ declare global {
   interface HTMLVideoElement {
     hls?: any;
   }
+}
+
+// ArtPlayer 仅为移动端 UA 启用触摸拖动。桌面 UA 的触屏也需要支持拖动。
+function enableTouchSeek(player: Artplayer) {
+  if (Artplayer.utils.isMobile) return;
+  const progress = player.template.$progress;
+  player.proxy(progress, 'touchmove', (event) => {
+    if (
+      !('touches' in event) ||
+      event.touches.length !== 1 ||
+      player.isLock ||
+      !Number.isFinite(player.duration) ||
+      getComputedStyle(progress).touchAction !== 'none'
+    ) {
+      return;
+    }
+    const { left, width } = progress.getBoundingClientRect();
+    if (!width) return;
+    const position = (event.touches[0].clientX - left) / width;
+    const ratio = Math.min(1, Math.max(0, position));
+    player.seek = ratio * player.duration;
+    // 暂停时 ArtPlayer 不会通过逐帧回调刷新进度线。
+    player.emit('setBar', 'played', ratio, event);
+  });
 }
 
 function PlayPageClient() {
@@ -193,6 +221,14 @@ function PlayPageClient() {
 
   const artPlayerRef = useRef<any>(null);
   const artRef = useRef<HTMLDivElement | null>(null);
+  const [immersive, setImmersive] = useState(false);
+  const [player, setPlayer] = useState<Artplayer | null>(null);
+
+  // 本次播放保持同一布局，避免切换系统全屏或软键盘改变视口时重建播放器。
+  useEffect(() => {
+    setImmersive(isWidePlayback());
+    return leavePlaybackFullscreen;
+  }, []);
 
   // -----------------------------------------------------------------------------
   // 工具函数（Utils）
@@ -872,6 +908,9 @@ function PlayPageClient() {
       setCurrentId(newId);
       setDetail(newDetail);
       setCurrentEpisodeIndex(targetIndex);
+      if (newDetail.episodes[targetIndex] === videoUrl) {
+        setIsVideoLoading(false);
+      }
     } catch (err) {
       // 隐藏换源加载状态
       setIsVideoLoading(false);
@@ -884,7 +923,7 @@ function PlayPageClient() {
     return () => {
       document.removeEventListener('keydown', handleKeyboardShortcuts);
     };
-  }, []);
+  }, [immersive]);
 
   // ---------------------------------------------------------------------------
   // 集数切换
@@ -996,7 +1035,7 @@ function PlayPageClient() {
     }
 
     // 空格 = 播放/暂停
-    if (e.key === ' ') {
+    if (e.key === ' ' && (e.target as HTMLElement).tagName !== 'BUTTON') {
       if (artPlayerRef.current) {
         artPlayerRef.current.toggle();
         e.preventDefault();
@@ -1004,7 +1043,7 @@ function PlayPageClient() {
     }
 
     // f 键 = 切换全屏
-    if (e.key === 'f' || e.key === 'F') {
+    if (!immersive && (e.key === 'f' || e.key === 'F')) {
       if (artPlayerRef.current) {
         artPlayerRef.current.fullscreen = !artPlayerRef.current.fullscreen;
         e.preventDefault();
@@ -1085,15 +1124,6 @@ function PlayPageClient() {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
   }, [currentEpisodeIndex, detail, artPlayerRef.current]);
-
-  // 清理定时器
-  useEffect(() => {
-    return () => {
-      if (saveIntervalRef.current) {
-        clearInterval(saveIntervalRef.current);
-      }
-    };
-  }, []);
 
   // ---------------------------------------------------------------------------
   // 收藏相关
@@ -1242,8 +1272,8 @@ function PlayPageClient() {
         flip: false,
         playbackRate: true,
         aspectRatio: false,
-        fullscreen: true,
-        fullscreenWeb: true,
+        fullscreen: !immersive,
+        fullscreenWeb: !immersive,
         subtitleOffset: false,
         miniProgressBar: false,
         mutex: true,
@@ -1254,8 +1284,8 @@ function PlayPageClient() {
         lang: 'zh-cn',
         hotkey: false,
         fastForward: true,
-        autoOrientation: true,
-        lock: true,
+        autoOrientation: !immersive,
+        lock: !immersive,
         moreVideoAttr: {
           crossOrigin: 'anonymous',
         },
@@ -1336,6 +1366,7 @@ function PlayPageClient() {
                   }
                   artPlayerRef.current.destroy();
                   artPlayerRef.current = null;
+                  setPlayer(null);
                 }
                 setBlockAdEnabled(newVal);
               } catch (_) {
@@ -1414,18 +1445,23 @@ function PlayPageClient() {
           },
         ],
         // 控制栏配置
-        controls: [
-          {
-            position: 'left',
-            index: 13,
-            html: '<i class="art-icon flex"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" fill="currentColor"/></svg></i>',
-            tooltip: '播放下一集',
-            click: function () {
-              handleNextEpisode();
-            },
-          },
-        ],
+        controls: immersive
+          ? []
+          : [
+              {
+                position: 'left',
+                index: 13,
+                html: '<i class="art-icon flex"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M6 18l8.5-6L6 6v12zM16 6v12h2V6h-2z" fill="currentColor"/></svg></i>',
+                tooltip: '播放下一集',
+                click: function () {
+                  handleNextEpisode();
+                },
+              },
+            ],
       });
+
+      if (immersive) setPlayer(artPlayerRef.current);
+      enableTouchSeek(artPlayerRef.current);
 
       // 监听播放器事件
       artPlayerRef.current.on('ready', () => {
@@ -1458,6 +1494,7 @@ function PlayPageClient() {
         resumeTimeRef.current = null;
 
         setTimeout(() => {
+          if (!artPlayerRef.current) return;
           if (
             Math.abs(artPlayerRef.current.volume - lastVolumeRef.current) > 0.01
           ) {
@@ -1571,14 +1608,45 @@ function PlayPageClient() {
     }
   }, [Artplayer, Hls, videoUrl, loading, blockAdEnabled]);
 
-  // 当组件卸载时清理定时器
+  // 离开播放页时释放播放器和 HLS，避免后台继续加载。
   useEffect(() => {
     return () => {
       if (saveIntervalRef.current) {
         clearInterval(saveIntervalRef.current);
       }
+      const current = artPlayerRef.current;
+      artPlayerRef.current = null;
+      current?.video?.hls?.destroy();
+      current?.destroy();
     };
   }, []);
+
+  if (immersive && (loading || error)) {
+    return (
+      <main className='cinema grid place-items-center'>
+        <div className='absolute left-8 top-4'>
+          <PlaybackBack />
+        </div>
+        <div className='flex flex-col items-center gap-5 px-8 text-center'>
+          {!error && (
+            <span className='w-12 h-12 animate-spin rounded-full border-4 border-white/30 border-t-green-400' />
+          )}
+          <h1 className='text-3xl font-semibold'>{videoTitle}</h1>
+          <p role='status' className='text-xl text-slate-300'>
+            {error || loadingMessage}
+          </p>
+          {error && (
+            <button
+              className='cinema-action'
+              onClick={() => window.location.reload()}
+            >
+              重新尝试
+            </button>
+          )}
+        </div>
+      </main>
+    );
+  }
 
   if (loading) {
     return (
@@ -1740,29 +1808,61 @@ function PlayPageClient() {
     );
   }
 
+  const selector = {
+    totalEpisodes,
+    value: currentEpisodeIndex + 1,
+    onChange: handleEpisodeChange,
+    onSourceChange: handleSourceChange,
+    currentSource,
+    currentId,
+    videoTitle: searchTitle || videoTitle,
+    availableSources,
+    sourceSearchLoading,
+    sourceSearchError,
+    precomputedVideoInfo,
+  };
+
+  if (immersive && detail) {
+    return (
+      <ImmersivePlayer
+        container={artRef}
+        player={player}
+        detail={detail}
+        selector={selector}
+        loading={isVideoLoading}
+        favorited={favorited}
+        onFavorite={handleToggleFavorite}
+        onPrevious={handlePreviousEpisode}
+        onNext={handleNextEpisode}
+      />
+    );
+  }
+
   return (
     <PageLayout activePath='/play'>
-      <div className='flex flex-col gap-3 py-4 px-5 lg:px-[3rem] 2xl:px-20'>
+      <div className='relative flex flex-col gap-3 py-4 px-5 lg:px-[3rem] 2xl:px-20 wide:px-6 wide:pt-0 wide:gap-0'>
         {/* 第一行：影片标题 */}
-        <div className='py-1'>
-          <h1 className='text-xl font-semibold text-gray-900 dark:text-gray-100'>
-            {videoTitle || '影片标题'}
+        <div className='py-1 wide:flex wide:items-center wide:h-16 wide:pl-10 wide:pr-60'>
+          <h1 className='text-xl font-semibold text-gray-900 dark:text-gray-100 wide:flex wide:items-center wide:min-w-0 wide:mr-auto'>
+            <span className='wide:truncate'>{videoTitle || '影片标题'}</span>
             {totalEpisodes > 1 && (
-              <span className='text-gray-500 dark:text-gray-400'>
+              <span className='text-gray-500 dark:text-gray-400 wide:ml-2 wide:shrink-0'>
                 {` > 第 ${currentEpisodeIndex + 1} 集`}
               </span>
             )}
           </h1>
         </div>
         {/* 第二行：播放器和选集 */}
-        <div className='space-y-2'>
+        <div className='space-y-2 wide:space-y-0'>
           {/* 折叠控制 - 仅在 lg 及以上屏幕显示 */}
-          <div className='hidden lg:flex justify-end'>
+          <div className='hidden lg:flex justify-end wide:absolute wide:top-2 wide:right-32'>
             <button
+              aria-expanded={!isEpisodeSelectorCollapsed}
+              aria-controls='episode-panel'
               onClick={() =>
                 setIsEpisodeSelectorCollapsed(!isEpisodeSelectorCollapsed)
               }
-              className='group relative flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-white/80 hover:bg-white dark:bg-gray-800/80 dark:hover:bg-gray-800 backdrop-blur-sm border border-gray-200/50 dark:border-gray-700/50 shadow-sm hover:shadow-md transition-all duration-200'
+              className='group relative flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-white/80 hover:bg-white dark:bg-gray-800/80 dark:hover:bg-gray-800 backdrop-blur-sm border border-gray-200/50 dark:border-gray-700/50 shadow-sm hover:shadow-md transition-all duration-200 wide:h-12'
               title={
                 isEpisodeSelectorCollapsed ? '显示选集面板' : '隐藏选集面板'
               }
@@ -1782,8 +1882,9 @@ function PlayPageClient() {
                   d='M9 5l7 7-7 7'
                 />
               </svg>
-              <span className='text-xs font-medium text-gray-600 dark:text-gray-300'>
+              <span className='text-xs font-medium text-gray-600 dark:text-gray-300 wide:text-base'>
                 {isEpisodeSelectorCollapsed ? '显示' : '隐藏'}
+                <span className='hidden wide:inline'>列表</span>
               </span>
 
               {/* 精致的状态指示点 */}
@@ -1798,22 +1899,24 @@ function PlayPageClient() {
           </div>
 
           <div
-            className={`grid gap-4 lg:h-[500px] xl:h-[650px] 2xl:h-[750px] transition-all duration-300 ease-in-out ${
+            className={`grid gap-4 lg:h-[500px] xl:h-[650px] 2xl:h-[750px] wide:h-[calc(100vh-5rem)] wide:grid-rows-1 transition-all duration-300 ease-in-out ${
               isEpisodeSelectorCollapsed
                 ? 'grid-cols-1'
-                : 'grid-cols-1 md:grid-cols-4'
+                : 'grid-cols-1 md:grid-cols-4 wide:grid-cols-[minmax(0,2.2fr)_minmax(320px,1fr)]'
             }`}
           >
             {/* 播放器 */}
             <div
               className={`h-full transition-all duration-300 ease-in-out rounded-xl border border-white/0 dark:border-white/30 ${
-                isEpisodeSelectorCollapsed ? 'col-span-1' : 'md:col-span-3'
+                isEpisodeSelectorCollapsed
+                  ? 'col-span-1'
+                  : 'md:col-span-3 wide:col-span-1'
               }`}
             >
               <div className='relative w-full h-[300px] lg:h-full'>
                 <div
                   ref={artRef}
-                  className='bg-black w-full h-full rounded-xl overflow-hidden shadow-lg'
+                  className='playback-video bg-black w-full h-full rounded-xl overflow-hidden shadow-lg'
                 ></div>
 
                 {/* 换源加载蒙层 */}
@@ -1858,25 +1961,14 @@ function PlayPageClient() {
 
             {/* 选集和换源 - 在移动端始终显示，在 lg 及以上可折叠 */}
             <div
+              id='episode-panel'
               className={`h-[300px] lg:h-full md:overflow-hidden transition-all duration-300 ease-in-out ${
                 isEpisodeSelectorCollapsed
                   ? 'md:col-span-1 lg:hidden lg:opacity-0 lg:scale-95'
                   : 'md:col-span-1 lg:opacity-100 lg:scale-100'
               }`}
             >
-              <EpisodeSelector
-                totalEpisodes={totalEpisodes}
-                value={currentEpisodeIndex + 1}
-                onChange={handleEpisodeChange}
-                onSourceChange={handleSourceChange}
-                currentSource={currentSource}
-                currentId={currentId}
-                videoTitle={searchTitle || videoTitle}
-                availableSources={availableSources}
-                sourceSearchLoading={sourceSearchLoading}
-                sourceSearchError={sourceSearchError}
-                precomputedVideoInfo={precomputedVideoInfo}
-              />
+              <EpisodeSelector {...selector} />
             </div>
           </div>
         </div>
@@ -1894,6 +1986,7 @@ function PlayPageClient() {
                     e.stopPropagation();
                     handleToggleFavorite();
                   }}
+                  aria-label={favorited ? '取消收藏' : '收藏'}
                   className='ml-3 flex-shrink-0 hover:opacity-80 transition-opacity'
                 >
                   <FavoriteIcon filled={favorited} />
