@@ -1,14 +1,14 @@
-// 与 Tailwind 的 wide 断点共用，浏览器全屏前后可用高度可能变化。
+// 与 Tailwind 的 wide 断点保持一致，沉浸式布局只取决于网页可用尺寸。
 export const wideScreen =
   '(min-width: 1024px) and (max-height: 820px) and (min-aspect-ratio: 11/5)';
 
 let requested = false;
 
 export function isWidePlayback() {
-  return requested || window.matchMedia(wideScreen).matches;
+  return window.matchMedia(wideScreen).matches;
 }
 
-// 必须在点选影片时请求，等到异步搜索片源结束通常已失去用户手势。
+// 仅供用户按 F 时手动切换，点选影片时只铺满网页。
 export function enterPlaybackFullscreen() {
   if (!document.fullscreenEnabled || document.fullscreenElement) return;
   requested = true;

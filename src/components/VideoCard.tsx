@@ -2,12 +2,10 @@
 
 import {
   ExternalLink,
+  Film,
   Heart,
   Link,
-  Film,
-  Play,
   PlayCircleIcon,
-  Star,
   Trash2,
 } from 'lucide-react';
 import Image from 'next/image';
@@ -32,7 +30,7 @@ import {
   subscribeToDataUpdates,
 } from '@/lib/db.client';
 import { getIntro } from '@/lib/intro.client';
-import { enterPlaybackFullscreen, isWidePlayback } from '@/lib/playback-screen';
+import { isWidePlayback } from '@/lib/playback-screen';
 import { SearchResult } from '@/lib/types';
 import { processImageUrl } from '@/lib/utils';
 
@@ -42,7 +40,6 @@ import MobileActionSheet from '@/components/MobileActionSheet';
 import { useNavigationLoading } from '@/components/NavigationLoadingProvider';
 
 interface VideoCardProps {
-  featuredLabel?: string;
   editingHistory?: boolean;
   id?: string;
   source?: string;
@@ -66,7 +63,6 @@ interface VideoCardProps {
 }
 
 export default function VideoCard({
-  featuredLabel,
   editingHistory = false,
   id,
   title = '',
@@ -405,7 +401,6 @@ export default function VideoCard({
 
   const handleClick = useCallback(() => {
     if (!playbackUrl || editingHistory) return;
-    if (isWidePlayback()) enterPlaybackFullscreen();
     startLoading();
     router.push(playbackUrl);
   }, [playbackUrl, router, startLoading, editingHistory]);
@@ -480,7 +475,7 @@ export default function VideoCard({
       <Image
         key={posterUrl + (retryPoster === posterUrl ? ':retry' : '')}
         src={posterUrl}
-        alt={featuredLabel ? '' : actualTitle}
+        alt={actualTitle}
         fill
         referrerPolicy='no-referrer'
         draggable={false}
@@ -503,36 +498,6 @@ export default function VideoCard({
         <Film size={40} aria-hidden />
       </span>
     );
-
-  if (featuredLabel) {
-    return (
-      <button
-        type='button'
-        aria-label={`播放${actualTitle}`}
-        className='feature-card'
-        onClick={handleClick}
-      >
-        {cover}
-        <span className='feature-caption'>
-          <span className='min-w-0'>
-            <span className='mb-1 flex items-center gap-3 text-lg text-white/90'>
-              {[featuredLabel, actualYear].filter(Boolean).join(' · ')}
-              {rate && (
-                <span className='inline-flex items-center gap-1 font-semibold text-amber-300'>
-                  <Star size={18} fill='currentColor' />
-                  {rate}
-                </span>
-              )}
-            </span>
-            <span className='block truncate font-bold'>{actualTitle}</span>
-          </span>
-          <span className='grid shrink-0 place-items-center rounded-full bg-white/95 text-gray-900 w-14 h-14'>
-            <Play className='ml-1' size={25} fill='currentColor' />
-          </span>
-        </span>
-      </button>
-    );
-  }
 
   // 渲染
   return (

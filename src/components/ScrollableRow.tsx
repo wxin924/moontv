@@ -4,13 +4,11 @@ import { useEffect, useRef, useState } from 'react';
 interface ScrollableRowProps {
   children: React.ReactNode;
   scrollDistance?: number;
-  featured?: boolean;
 }
 
 export default function ScrollableRow({
   children,
   scrollDistance = 1000,
-  featured = false,
 }: ScrollableRowProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [showLeftScroll, setShowLeftScroll] = useState(false);
@@ -77,11 +75,8 @@ export default function ScrollableRow({
   const scroll = (direction: number) => {
     const row = containerRef.current;
     if (!row) return;
-    const gap = parseFloat(getComputedStyle(row).columnGap);
-    // 触屏按整排翻页，末页由浏览器限制滚动距离。
-    const distance = gap ? row.clientWidth + gap : scrollDistance;
     row.scrollBy({
-      left: direction * distance,
+      left: direction * scrollDistance,
       behavior: 'smooth',
     });
   };
@@ -98,9 +93,7 @@ export default function ScrollableRow({
     >
       <div
         ref={containerRef}
-        className={`shelf-track flex space-x-6 wide:space-x-0 overflow-x-auto scrollbar-hide wide:snap-x wide:snap-mandatory wide:overscroll-x-contain py-1 sm:py-2 pb-12 sm:pb-14 px-4 sm:px-6 wide:p-0 ${
-          featured ? 'feature-track' : ''
-        }`}
+        className='shelf-track flex space-x-6 overflow-x-auto scrollbar-hide py-1 sm:py-2 pb-12 sm:pb-14 px-4 sm:px-6 wide:grid wide:space-x-0 wide:overflow-visible wide:p-0'
         onScroll={checkScroll}
       >
         {children}
@@ -114,10 +107,8 @@ export default function ScrollableRow({
             key={direction}
             aria-label={direction < 0 ? '向左翻页' : '向右翻页'}
             onClick={() => scroll(direction)}
-            className={`hidden sm:flex absolute top-[40%] wide:top-1/2 wide:h-14 wide:w-14 -translate-y-1/2 z-[600] wide:z-10 w-12 h-12 items-center justify-center bg-white/95 rounded-full shadow-lg border border-gray-200 hover:bg-white dark:bg-gray-800/90 dark:hover:bg-gray-700 dark:border-gray-600 transition-opacity wide:opacity-100 ${
-              direction < 0
-                ? '-left-7 wide:-left-[60px]'
-                : '-right-7 wide:-right-[60px]'
+            className={`hidden sm:flex wide:hidden absolute top-[40%] -translate-y-1/2 z-[600] w-12 h-12 items-center justify-center bg-white/95 rounded-full shadow-lg border border-gray-200 hover:bg-white dark:bg-gray-800/90 dark:hover:bg-gray-700 dark:border-gray-600 transition-opacity ${
+              direction < 0 ? '-left-7' : '-right-7'
             } ${isHovered ? 'opacity-100' : 'opacity-0'}`}
           >
             <Icon className='w-6 h-6 text-gray-600 dark:text-gray-300' />

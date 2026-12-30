@@ -11,6 +11,11 @@
   --gutter: clamp(24px, 2.2vw, 56px);
 }
 
+/* 播放器内部的图层只在播放器里排序，避免视频和暂停键挡住浮层点击。 */
+.cinema .playback-video {
+  isolation: isolate;
+}
+
 .cinema .playback-video .art-video-player {
   --art-control-height: 64px;
   --art-control-icon-size: 46px;
@@ -25,8 +30,60 @@
   --art-settings-max-height: min(390px, 60vh);
 }
 
-.cinema .playback-video video {
+/* 只改变主画面的缩放方式，弹幕、进度条和预览图保持原尺寸。 */
+.cinema[data-fit='contain'] .playback-video video.art-video {
   object-fit: contain;
+}
+
+.cinema[data-fit='fill'] .playback-video video.art-video {
+  object-fit: fill;
+}
+
+.cinema[data-fit='cover'] .playback-video video.art-video {
+  object-fit: cover;
+}
+
+.cinema-fit {
+  position: relative;
+  flex-shrink: 0;
+}
+
+.cinema-fit > button {
+  min-width: 146px;
+}
+
+#cinema-fit-options {
+  position: absolute;
+  top: calc(100% + 18px);
+  right: 0;
+  display: grid;
+  gap: 12px;
+  width: clamp(260px, 17vw, 384px);
+  max-height: calc(100dvh - 110px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  filter: drop-shadow(0 6px 18px rgb(0 0 0 / 36%));
+}
+
+#cinema-fit-options button {
+  height: clamp(58px, 12vh, 96px);
+  border: 2px solid transparent;
+  border-radius: 12px;
+  background: #1d1d1d;
+  color: #fff;
+  font-size: clamp(22px, 1.4vw, 30px);
+  font-weight: 600;
+}
+
+#cinema-fit-options button[aria-pressed='true'] {
+  color: #54c550;
+  border-color: #46b747;
+  background: linear-gradient(105deg, #172b15, #1b2c33);
+}
+
+#cinema-fit-options button:active {
+  filter: brightness(1.35);
 }
 
 .cinema .art-video-player .art-bottom {

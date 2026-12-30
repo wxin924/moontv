@@ -4,6 +4,7 @@
 
 import { ChevronRight } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useRef, useState } from 'react';
 import Swal from 'sweetalert2';
 
@@ -39,9 +40,12 @@ import { useSite } from '@/components/SiteProvider';
 import VideoCard from '@/components/VideoCard';
 
 function HomeClient() {
-  const [activeTab, setActiveTab] = useState<
-    'home' | 'history' | 'following' | 'favorites'
-  >('home');
+  const router = useRouter();
+  const tab = useSearchParams().get('tab');
+  const activeTab =
+    tab === 'history' || tab === 'following' || tab === 'favorites'
+      ? tab
+      : 'home';
   const [hotMovies, setHotMovies] = useState<DoubanItem[]>([]);
   const [hotMoviesLoading, setHotMoviesLoading] = useState(true);
   const [hotTvShows, setHotTvShows] = useState<DoubanItem[]>([]);
@@ -743,29 +747,11 @@ function HomeClient() {
     });
   };
 
-  const channels = [
-    { label: '电影', type: 'movie', items: hotMovies },
-    { label: '剧集', type: 'tv', items: hotTvShows },
-    { label: '综艺', type: 'show', items: hotVarietyShows },
-  ];
-  // 交错展示各频道的热门影片，复用已有请求，同一部作品只推荐一次。
-  const featured = [0, 1, 2, 3]
-    .flatMap((index) =>
-      channels.map(({ label, type, items }) => ({
-        label,
-        type,
-        item: items[index],
-      }))
-    )
-    .filter(
-      ({ item }, i, all) =>
-        item && all.findIndex((entry) => entry.item?.id === item.id) === i
-    );
   return (
     <PageLayout>
       <div className='wide-home px-2 sm:px-10 py-4 sm:py-8 overflow-visible wide:px-16 wide:pt-1'>
-        {/* 顶部 Tab 切换 */}
-        <div className='mb-8 flex justify-center wide:mb-3'>
+        {/* 超宽触屏从头像菜单打开历史、追更和收藏夹。 */}
+        <div className='mb-8 flex justify-center wide:hidden'>
           <CapsuleSwitch
             options={
               simpleMode
@@ -783,14 +769,14 @@ function HomeClient() {
             }
             active={simpleMode && activeTab === 'home' ? 'history' : activeTab}
             onChange={(value) =>
-              setActiveTab(
-                value as 'home' | 'history' | 'following' | 'favorites'
-              )
+              router.replace(value === 'home' ? '/' : `/?tab=${value}`, {
+                scroll: false,
+              })
             }
           />
         </div>
 
-        <div className='max-w-[95%] mx-auto wide:max-w-none wide:max-w-none'>
+        <div className='max-w-[95%] mx-auto wide:max-w-none'>
           {activeTab === 'history' ? (
             // 历史视图 - 显示所有播放记录的网格布局
             <ContinueWatching showAll={true} />
@@ -1093,18 +1079,6 @@ function HomeClient() {
           ) : (
             // 首页视图
             <>
-              {isClient && !simpleMode && featured.length > 0 && (
-                <section aria-label='精选推荐' className='hidden wide:block wide:mb-3'>
-                  <ScrollableRow featured>
-                    {featured.map(({ label, type, item }) => (
-                      <div key={item.id}>
-                        <VideoCard from='douban' featuredLabel={label} {...item}
-                          type={type === 'movie' ? 'movie' : ''} />
-                      </div>
-                    ))}
-                  </ScrollableRow>
-                </section>
-              )}
               {/* 继续观看 - 组件内部已处理简洁模式 */}
               <ContinueWatching />
 
@@ -1144,7 +1118,7 @@ function HomeClient() {
                           hotMovies.map((movie, index) => (
                             <div
                               key={index}
-                              className={`min-w-[96px] w-24 sm:min-w-[180px] sm:w-44 ${hotMovies.length > 14 && featured.some(entry => entry.item.id === movie.id) ? 'wide:hidden' : ''}`}
+                              className='min-w-[96px] w-24 sm:min-w-[180px] sm:w-44'
                             >
                               <VideoCard
                                 from='douban'
@@ -1193,7 +1167,7 @@ function HomeClient() {
                           hotTvShows.map((show, index) => (
                             <div
                               key={index}
-                              className={`min-w-[96px] w-24 sm:min-w-[180px] sm:w-44 ${hotTvShows.length > 14 && featured.some(entry => entry.item.id === show.id) ? 'wide:hidden' : ''}`}
+                              className='min-w-[96px] w-24 sm:min-w-[180px] sm:w-44'
                             >
                               <VideoCard
                                 from='douban'
@@ -1323,7 +1297,7 @@ function HomeClient() {
                           hotVarietyShows.map((show, index) => (
                             <div
                               key={index}
-                              className={`min-w-[96px] w-24 sm:min-w-[180px] sm:w-44 ${hotVarietyShows.length > 14 && featured.some(entry => entry.item.id === show.id) ? 'wide:hidden' : ''}`}
+                              className='min-w-[96px] w-24 sm:min-w-[180px] sm:w-44'
                             >
                               <VideoCard
                                 from='douban'

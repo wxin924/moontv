@@ -7,8 +7,7 @@ import {
   Info,
   Layers,
   ListVideo,
-  Maximize,
-  Minimize,
+  Proportions,
   SkipBack,
   SkipForward,
   X,
@@ -28,6 +27,7 @@ import {
   enterPlaybackFullscreen,
   leavePlaybackFullscreen,
 } from '@/lib/playback-screen';
+import { bindSettingsScroll } from '@/lib/settings-scroll';
 import { SearchResult } from '@/lib/types';
 
 import EpisodeSelector, {
@@ -44,6 +44,7 @@ interface ImmersivePlayerProps {
   detail: SearchResult;
   selector: EpisodeSelectorProps;
   loading: boolean;
+  failure: string;
   favorited: boolean;
   onFavorite: () => void;
   onPrevious: () => void;
@@ -51,6 +52,23 @@ interface ImmersivePlayerProps {
 }
 
 type Panel = SelectorTab | 'info';
+
+const FIT_MODES = [
+  { value: 'contain', label: '自适应' },
+  { value: 'fill', label: '拉伸' },
+  { value: 'cover', label: '填充' },
+] as const;
+const FIT_KEY = 'moontv.videoFit';
+type FitMode = (typeof FIT_MODES)[number];
+
+function readFitMode(): FitMode {
+  try {
+    const saved = window.localStorage.getItem(FIT_KEY);
+    return FIT_MODES.find((mode) => mode.value === saved) ?? FIT_MODES[0];
+  } catch {
+    return FIT_MODES[0];
+  }
+}
 
 export function PlaybackBack() {
   const router = useRouter();
@@ -79,6 +97,7 @@ export default function ImmersivePlayer({
   detail,
   selector,
   loading,
+  failure,
   favorited,
   onFavorite,
   onPrevious,
@@ -87,22 +106,26 @@ export default function ImmersivePlayer({
   const [shown, setShown] = useState(false);
   const [paused, setPaused] = useState(false);
   const [settings, setSettings] = useState(false);
-  const [fullscreen, setFullscreen] = useState(false);
+  const [fit, setFit] = useState<FitMode>(readFitMode);
+  const [fitOpen, setFitOpen] = useState(false);
+  const fitTrigger = useRef<HTMLButtonElement>(null);
   const [panel, setPanel] = useState<Panel>('episodes');
   const [open, setOpen] = useState(false);
   const timer = useRef<number>();
   const handledTap = useRef(false);
   const episode = selector.value ?? 1;
   const count = selector.totalEpisodes;
-  const controls = !modalOpen && !open && (shown || settings);
+  const pending = loading || Boolean(failure);
+  const controls =
+    !modalOpen && !open && (shown || settings || pending || fitOpen);
 
   // 播放中空闲四秒收起。拖动进度条、暂停或操作设置时不计时。
   const armTimer = useCallback(() => {
     window.clearTimeout(timer.current);
-    if (shown && !open && !paused && !settings) {
+    if (shown && !open && !paused && !settings && !fitOpen) {
       timer.current = window.setTimeout(() => setShown(false), 4000);
     }
-  }, [shown, open, paused, settings]);
+  }, [shown, open, paused, settings, fitOpen]);
 
   useEffect(() => {
     armTimer();
@@ -124,11 +147,13 @@ export default function ImmersivePlayer({
     };
     sync();
     setSettings(false);
+    const unbindScroll = bindSettingsScroll(player.template.$setting);
     player.on('video:play', sync);
     player.on('video:pause', pause);
     player.on('video:canplay', sync);
     player.on('setting', setSettings);
     return () => {
+      unbindScroll();
       player.off('video:play', sync);
       player.off('video:pause', pause);
       player.off('video:canplay', sync);
@@ -140,16 +165,18 @@ export default function ImmersivePlayer({
     if (player && !player.isDestroy) player.controls.show = controls;
   }, [player, controls]);
 
-  const toggleFullscreen = () => {
-    if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => undefined);
-    } else {
-      enterPlaybackFullscreen();
+  function chooseFit(mode: FitMode) {
+    setFit(mode);
+    setFitOpen(false);
+    fitTrigger.current?.focus({ preventScroll: true });
+    try {
+      window.localStorage.setItem(FIT_KEY, mode.value);
+    } catch {
+      // 浏览器禁用本地存储时，仍可在本次播放中切换画面。
     }
-  };
+  }
 
   useEffect(() => {
-    const sync = () => setFullscreen(Boolean(document.fullscreenElement));
     const key = (event: KeyboardEvent) => {
       if (
         modalOpen ||
@@ -159,7 +186,10 @@ export default function ImmersivePlayer({
       )
         return;
       if (event.key === 'Escape') {
-        if (open) setOpen(false);
+        if (fitOpen) {
+          setFitOpen(false);
+          fitTrigger.current?.focus({ preventScroll: true });
+        } else if (open) setOpen(false);
         else if (player?.setting.show) player.setting.show = false;
         else setShown(false);
       } else if (
@@ -168,23 +198,23 @@ export default function ImmersivePlayer({
         !event.metaKey
       ) {
         event.preventDefault();
-        toggleFullscreen();
+        if (document.fullscreenElement) {
+          document.exitFullscreen().catch(() => undefined);
+        } else {
+          enterPlaybackFullscreen();
+        }
       } else if (event.key === 'Tab') {
         setShown(true);
       }
     };
-    sync();
-    document.addEventListener('fullscreenchange', sync);
     document.addEventListener('keydown', key);
-    return () => {
-      document.removeEventListener('fullscreenchange', sync);
-      document.removeEventListener('keydown', key);
-    };
-  }, [open, player, modalOpen]);
+    return () => document.removeEventListener('keydown', key);
+  }, [fitOpen, open, player, modalOpen]);
 
   function panelButton(next: Panel) {
     const show = () => {
       if (player) player.setting.show = false;
+      setFitOpen(false);
       setPanel(next);
       setOpen(true);
     };
@@ -198,6 +228,7 @@ export default function ImmersivePlayer({
   return (
     <div
       className='cinema dark'
+      data-fit={fit.value}
       data-controls={controls}
       data-drawer={open}
       data-modal={modalOpen}
@@ -232,7 +263,7 @@ export default function ImmersivePlayer({
         // 桌面版 ArtPlayer 的默认单击会暂停视频。在这里仅切换操作栏。
         event.stopPropagation();
         if (player.setting.show) player.setting.show = false;
-        else setShown((current) => !current);
+        else if (!pending) setShown((current) => !current);
       }}
     >
       <div
@@ -240,6 +271,25 @@ export default function ImmersivePlayer({
         className='playback-video absolute inset-0 bg-black'
       />
       {children}
+      {pending && !open && !modalOpen && (
+        <div className='pointer-events-none absolute inset-0 z-[5] flex flex-col items-center justify-center gap-4 bg-black/70 px-8 text-center'>
+          {!failure && (
+            <span className='h-10 w-10 animate-spin rounded-full border-4 border-white/30 border-t-green-400' />
+          )}
+          <p role={failure ? 'alert' : 'status'} className='text-xl'>
+            {detail.source_name} · {failure || '正在加载视频'}
+          </p>
+          {failure && (
+            <button
+              type='button'
+              className='cinema-action pointer-events-auto'
+              onClick={() => window.location.reload()}
+            >
+              重新尝试
+            </button>
+          )}
+        </div>
+      )}
       <header className='cinema-top' aria-hidden={!controls}>
         <PlaybackBack />
         <h1 className='min-w-0 truncate text-[28px] font-semibold'>
@@ -265,16 +315,47 @@ export default function ImmersivePlayer({
             className={favorited ? 'fill-rose-500 stroke-rose-500' : ''}
           />
         </button>
-        {document.fullscreenEnabled && (
+        <div className='cinema-fit'>
           <button
-            className='cinema-icon'
-            onClick={toggleFullscreen}
-            aria-label={fullscreen ? '退出全屏' : '进入全屏'}
+            type='button'
+            className='cinema-action'
+            ref={fitTrigger}
+            aria-label={`画面比例，当前${fit.label}`}
+            aria-controls='cinema-fit-options'
+            aria-expanded={fitOpen}
+            onClick={() => {
+              if (player) player.setting.show = false;
+              setFitOpen((current) => !current);
+            }}
           >
-            {fullscreen ? <Minimize size={29} /> : <Maximize size={29} />}
+            <Proportions size={26} aria-hidden />
+            {fit.label}
           </button>
-        )}
+          {fitOpen && (
+            <div id='cinema-fit-options' role='group' aria-label='画面比例'>
+              {FIT_MODES.map((mode) => (
+                <button
+                  type='button'
+                  key={mode.value}
+                  aria-pressed={fit.value === mode.value}
+                  onClick={() => chooseFit(mode)}
+                >
+                  {mode.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </header>
+      {fitOpen && controls && (
+        <button
+          type='button'
+          aria-label='关闭画面比例菜单'
+          className='absolute inset-0 z-[9] h-full w-full'
+          tabIndex={-1}
+          onClick={() => setFitOpen(false)}
+        />
+      )}
 
       {/* 使用播放器已有的进度条、音量、倍速设置和画中画。 */}
       {player &&

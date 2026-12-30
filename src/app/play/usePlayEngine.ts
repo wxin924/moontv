@@ -48,6 +48,7 @@ import {
   shouldThrottlePrefetch,
 } from '@/lib/prefetch-scheduler';
 import { matchesFullSearchTitle } from '@/lib/search-title';
+import { selectPlaybackSource } from '@/lib/select-playback-source';
 import { SearchResult } from '@/lib/types';
 import {
   getRequestTimeout,
@@ -623,8 +624,12 @@ export function usePlayEngine() {
         }
       });
     }
-    triedSourcesRef.current = new Set();
-    autoSwitchCountRef.current = 0;
+    // 换源也会触发这个 effect，只有切集才重置本轮的失败记录。
+    if (isDifferentEpisode) {
+      sourceCheckRef.current?.abort();
+      triedSourcesRef.current.clear();
+      autoSwitchCountRef.current = 0;
+    }
     // 切集/换源后"下一集"的目标变了，旧的预热队列立刻作废。
     // 已经落盘的分片不受影响（缓存键与集数无关），不会白费。
     nextWarmupKeyRef.current = null;
@@ -632,7 +637,8 @@ export function usePlayEngine() {
   }, [currentEpisodeIndex, currentSource, currentId]);
 
   // 视频播放地址
-  const [videoUrl, setVideoUrl] = useState('');
+  // 同一轮渲染内同步片源和地址，避免先用旧 URL 重启一次播放器。
+  const videoUrl = detail?.episodes?.[currentEpisodeIndex] || '';
 
   // 总集数
   const totalEpisodes = detail?.episodes?.length || 0;
@@ -676,6 +682,7 @@ export function usePlayEngine() {
 
   // 换源加载状态
   const [isVideoLoading, setIsVideoLoading] = useState(true);
+  const [playbackFailure, setPlaybackFailure] = useState('');
   const [videoLoadingStage, setVideoLoadingStage] = useState<
     'initing' | 'sourceChanging' | 'optimizing'
   >('initing');
@@ -701,6 +708,7 @@ export function usePlayEngine() {
   // ---- P1-5 / P1-6 相关 ----
   /** 当前 HLS 实例的错误恢复状态机（换源/重建时销毁重建） */
   const recoveryRef = useRef<PlaybackRecovery | null>(null);
+  const sourceCheckRef = useRef<AbortController | null>(null);
   /** 最近一次渲染的 availableSources，供早于本轮渲染注册的回调读取 */
   const availableSourcesRef = useRef<SearchResult[]>([]);
   /** 最近一次渲染的 handleSourceChange，供 HLS 错误回调读取（避免闭包过期） */
@@ -1005,27 +1013,11 @@ export function usePlayEngine() {
     return resultsWithScore[0].source;
   };
 
-  // 更新视频地址
-  const updateVideoUrl = (
-    detailData: SearchResult | null,
-    episodeIndex: number
-  ) => {
-    if (
-      !detailData ||
-      !detailData.episodes ||
-      episodeIndex >= detailData.episodes.length
-    ) {
-      setVideoUrl('');
-      return;
-    }
-    const newUrl = detailData?.episodes[episodeIndex] || '';
-    if (newUrl !== videoUrl) {
-      setVideoUrl(newUrl);
-    }
-  };
-
   const ensureVideoSource = (video: HTMLVideoElement | null, url: string) => {
     if (!video || !url) return;
+    // 只在原生支持 HLS 的设备上保留 AirPlay 备用地址。否则 MSE
+    // 分离时浏览器会尝试原生加载失效的播放列表，再次触发 video:error。
+    if (/\.m3u8(?:[?#]|$)/i.test(url) && !video.canPlayType('application/vnd.apple.mpegurl')) return;
     const sources = Array.from(video.getElementsByTagName('source'));
     const existed = sources.some((s) => s.src === url);
     if (!existed) {
@@ -1046,6 +1038,7 @@ export function usePlayEngine() {
 
   // 清理播放器资源的统一函数
   const cleanupPlayer = () => {
+    sourceCheckRef.current?.abort();
     // 先取消待执行的退避重试，避免定时器醒来后操作已销毁的 hls 实例
     recoveryRef.current?.dispose();
     recoveryRef.current = null;
@@ -1164,11 +1157,6 @@ export function usePlayEngine() {
       console.error('保存跳过片头片尾配置失败:', err);
     }
   };
-
-  // 当集数索引变化时自动更新视频地址
-  useEffect(() => {
-    updateVideoUrl(detail, currentEpisodeIndex);
-  }, [detail, currentEpisodeIndex]);
 
   // 集数切换时同步 URL 中的 ep 参数（1 基），便于刷新/分享后仍停留在当前集（不刷新页面）
   useEffect(() => {
@@ -1660,11 +1648,13 @@ export function usePlayEngine() {
       // 用户手动换源时清空自动换源的"已试过"记录与次数；
       // 自动换源则保留，否则会在 A→B→A 之间反复横跳。
       if (!options?.auto) {
+        sourceCheckRef.current?.abort();
         triedSourcesRef.current.clear();
         autoSwitchCountRef.current = 0;
       }
 
       // 显示换源加载状态
+      setPlaybackFailure('');
       setVideoLoadingStage('sourceChanging');
       setIsVideoLoading(true);
 
@@ -1731,10 +1721,7 @@ export function usePlayEngine() {
       setDetail(newDetail);
       setCurrentEpisodeIndex(targetIndex);
 
-      // 设置一个短暂的延时，确保DOM已更新
-      setTimeout(() => {
-        setIsVideoLoading(false);
-      }, 100);
+      // 加载提示由新片源的 canplay / playing 事件收起。
     } catch (err) {
       // 隐藏换源加载状态
       setIsVideoLoading(false);
@@ -1757,32 +1744,44 @@ export function usePlayEngine() {
    *
    * 只读 ref，因此可以被注册在任意时刻的回调安全调用。
    */
-  const autoSwitchSource = (reason: string) => {
+  const autoSwitchSource = async (reason: string) => {
     const currentKey = `${currentSourceRef.current}:${currentIdRef.current}`;
+    if (triedSourcesRef.current.has(currentKey)) return;
     triedSourcesRef.current.add(currentKey);
+    recoveryRef.current?.dispose();
+    prefetcherRef.current.stop();
+    const failedVideo = artPlayerRef.current?.video;
+    if (failedVideo?.hls) {
+      failedVideo.hls.destroy();
+      failedVideo.hls = undefined;
+    }
 
     if (autoSwitchCountRef.current >= MAX_AUTO_SOURCE_SWITCHES) {
-      setError(
-        `播放失败：${reason}。已自动尝试 ${autoSwitchCountRef.current} 个片源仍未成功，请手动切换片源`
-      );
+      setIsVideoLoading(false);
+      setPlaybackFailure(`${reason}。已尝试多个片源，请手动换源或重试。`);
       return;
     }
 
     const episodeIndex = currentEpisodeIndexRef.current;
-    const candidate = availableSourcesRef.current.find((item) => {
+    const candidates = availableSourcesRef.current.filter((item) => {
       const key = `${item.source}:${item.id}`;
       if (triedSourcesRef.current.has(key)) return false;
-      if (!item.episodes || item.episodes.length === 0) return false;
-      return item.episodes.length > episodeIndex;
+      const nextUrl = item.episodes?.[episodeIndex];
+      return Boolean(nextUrl && nextUrl !== currentVideoUrlRef.current);
     });
 
+    const check = new AbortController();
+    sourceCheckRef.current?.abort();
+    sourceCheckRef.current = check;
+    const candidate = await selectPlaybackSource(candidates, episodeIndex, check.signal);
+    if (check.signal.aborted || currentEpisodeIndexRef.current !== episodeIndex) return;
     if (!candidate) {
-      setError(`播放失败：${reason}。已无可用备用片源，请手动选择`);
+      setIsVideoLoading(false);
+      setPlaybackFailure(`${reason}。暂无其他可用片源，请换源或重试。`);
       return;
     }
 
     autoSwitchCountRef.current += 1;
-    triedSourcesRef.current.add(`${candidate.source}:${candidate.id}`);
 
     const notice = `播放失败，已自动切换到「${candidate.source}」`;
     console.warn(
@@ -2104,12 +2103,28 @@ export function usePlayEngine() {
       } catch (err) {
         console.error('加载播放器库失败:', err);
         setLibsReady(false);
+        setError('播放器加载失败，请刷新重试');
       }
     })();
     return () => {
       mounted = false;
     };
   }, []);
+
+  // 无论是清单超时、静默卡死还是首帧一直没有解码，都不能无限等待。
+  useEffect(() => {
+    if (loading || !libsReady || !isVideoLoading || !videoUrl) return;
+    const timer = window.setTimeout(() => {
+      if (currentVideoUrlRef.current !== videoUrl) return;
+      const video = artPlayerRef.current?.video;
+      if (video && video.readyState >= 3) {
+        setIsVideoLoading(false);
+        return;
+      }
+      void autoSwitchSource('视频加载超时');
+    }, 15000);
+    return () => window.clearTimeout(timer);
+  }, [loading, libsReady, isVideoLoading, videoUrl, currentSource, currentId]);
 
   // -----------------------------------------------------------------------------
   // ArtPlayer 生命周期
@@ -2138,7 +2153,6 @@ export function usePlayEngine() {
       !libsReady ||
       !Artplayer ||
       !Hls ||
-      !videoUrl ||
       loading ||
       currentEpisodeIndex === null ||
       !artRef.current
@@ -2162,43 +2176,28 @@ export function usePlayEngine() {
       setError('视频地址无效');
       return;
     }
-    console.log(videoUrl);
+    setPlaybackFailure('');
+    setIsVideoLoading(true);
 
     // 检测是否为WebKit浏览器
     const isWebkit =
       typeof window !== 'undefined' &&
       typeof (window as any).webkitConvertPointFromNodeToPage === 'function';
 
-    // 切集时无论浏览器类型都优先复用实例，避免销毁播放器
-    if (artPlayerRef.current && isEpisodeSwitchingRef.current) {
-      artPlayerRef.current.switch = videoUrl;
-      artPlayerRef.current.title = `${videoTitle} - 第${
-        currentEpisodeIndex + 1
-      }集`;
-      artPlayerRef.current.poster = processImageUrl(videoCover);
-      if (artPlayerRef.current?.video) {
-        ensureVideoSource(
-          artPlayerRef.current.video as HTMLVideoElement,
-          videoUrl
-        );
-      }
+    // 切集或换源时复用播放器，显式处理被下一次切换中断的加载 Promise。
+    if (artPlayerRef.current && (isEpisodeSwitchingRef.current || !isWebkit)) {
+      const current = artPlayerRef.current;
+      recoveryRef.current?.dispose();
+      current.switchUrl(videoUrl).catch(() => {
+        // HLS 走专用恢复策略。普通视频失败由首帧超时兜底。
+        if (current === artPlayerRef.current && currentVideoUrlRef.current === videoUrl) {
+          console.warn('当前片源尚未就绪，等待播放器恢复');
+        }
+      });
+      current.title = `${videoTitle} - 第${currentEpisodeIndex + 1}集`;
+      current.poster = processImageUrl(videoCover);
+      if (current.video) ensureVideoSource(current.video, videoUrl);
       isEpisodeSwitchingRef.current = false;
-      return;
-    }
-
-    // 非WebKit浏览器且播放器已存在，使用switch方法切换
-    if (!isWebkit && artPlayerRef.current) {
-      artPlayerRef.current.switch = videoUrl;
-      artPlayerRef.current.title = `${videoTitle} - 第${
-        currentEpisodeIndex + 1
-      }集`;
-      artPlayerRef.current.poster = processImageUrl(videoCover);
-      if (artPlayerRef.current?.video) {
-        ensureVideoSource(
-          artPlayerRef.current.video as HTMLVideoElement,
-          videoUrl
-        );
-      }
       return;
     }
 
@@ -2634,6 +2633,14 @@ export function usePlayEngine() {
             const bufferPlan = planCurrentHlsBuffer({ cacheEnabled });
             const hls = new Hls({
               debug: false, // 关闭日志
+              manifestLoadPolicy: {
+                default: {
+                  ...Hls.DefaultConfig.manifestLoadPolicy.default,
+                  maxLoadTimeMs: 6000,
+                  timeoutRetry: null,
+                  errorRetry: { maxNumRetry: 1, retryDelayMs: 500, maxRetryDelayMs: 500 },
+                },
+              },
               // 分片处理移到 Worker；自定义 loader 仍在主线程读取缓存。
               enableWorker: true,
 
@@ -2652,15 +2659,7 @@ export function usePlayEngine() {
               loader: CustomHlsJsLoader,
             });
 
-            hls.loadSource(url);
-            hls.attachMedia(video);
             video.hls = hls;
-
-            ensureVideoSource(video, url);
-
-            // 启动前向预缓存。注意：这里只读取一次当前时间用于计算窗口起点，
-            // 之后的预取循环不会再读取任何播放状态，因此暂停后仍会继续缓存。
-            ensurePrefetch(url, video.currentTime || 0);
 
             // ---- P1-5：带指数退避 + 重试上限 + 自动换源的错误恢复 ----
             // 每个 HLS 实例配一个状态机；换源/重建时旧实例在 cleanupPlayer 里销毁。
@@ -2679,7 +2678,9 @@ export function usePlayEngine() {
 
             // 播放列表解析成功：建立画质档位，并确认链路可用
             hls.on(Hls.Events.MANIFEST_PARSED, function () {
+              if (video.hls !== hls || !recovery.accepted) return;
               recovery.markHealthy();
+              ensurePrefetch(url, video.currentTime || 0);
               syncQualitySetting(hls);
               // 拿到 levels 的 BANDWIDTH 后才能按真实码率换算字节预算
               syncHlsBufferBudget(hls);
@@ -2723,6 +2724,7 @@ export function usePlayEngine() {
             });
 
             hls.on(Hls.Events.ERROR, function (event: any, data: any) {
+              if (video.hls !== hls || !recovery.accepted) return;
               if (!data?.fatal) {
                 /**
                  * MSE 写入配额已满（SourceBuffer append 抛 QuotaExceededError）。
@@ -2799,15 +2801,16 @@ export function usePlayEngine() {
                 }
                 case 'switch-source': {
                   console.error('HLS 错误无法恢复，准备换源:', decision.reason);
-                  recovery.dispose();
-                  hls.destroy();
-                  autoSwitchSource(decision.reason);
+                  void autoSwitchSource(decision.reason);
                   break;
                 }
                 default:
                   break;
               }
             });
+            hls.attachMedia(video);
+            hls.loadSource(url);
+            ensureVideoSource(video, url);
           },
         },
         icons: {
@@ -3318,6 +3321,8 @@ export function usePlayEngine() {
         }
       });
       artPlayerRef.current.on('video:playing', () => {
+        setIsVideoLoading(false);
+        setPlaybackFailure('');
         syncCacheBandwidth(true);
       });
       artPlayerRef.current.on('video:progress', () => syncCacheBandwidth());
@@ -3353,6 +3358,7 @@ export function usePlayEngine() {
         resumeTimeRef.current = null;
 
         setTimeout(() => {
+          if (!artPlayerRef.current) return;
           if (
             Math.abs(artPlayerRef.current.volume - lastVolumeRef.current) > 0.01
           ) {
@@ -3751,6 +3757,7 @@ export function usePlayEngine() {
     playerHost,
     preview,
     isVideoLoading,
+    playbackFailure,
     videoLoadingStage,
     setLoading,
     setIsVideoLoading,

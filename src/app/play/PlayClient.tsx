@@ -63,6 +63,7 @@ export default function PlayClient() {
     playerHost,
     preview,
     isVideoLoading,
+    playbackFailure,
     videoLoadingStage,
     setLoading,
     setIsVideoLoading,
@@ -260,16 +261,25 @@ export default function PlayClient() {
             />
           </div>
         )}
-        <div
-          className={immersive ? 'pointer-events-none' : ''}
-          onClick={stopPlayerPointer}
-          onMouseDown={stopPlayerPointer}
-        >
-          <VideoLoadingMask
-            visible={isVideoLoading}
-            stage={videoLoadingStage}
-          />
-        </div>
+        {!immersive && (
+          <div onClick={stopPlayerPointer} onMouseDown={stopPlayerPointer}>
+            <VideoLoadingMask
+              visible={isVideoLoading}
+              stage={videoLoadingStage}
+            />
+            {playbackFailure && (
+              <div className='absolute inset-0 z-[120] flex flex-col items-center justify-center gap-4 bg-black/80 px-5 text-center text-white'>
+                <p role='alert'>{playbackFailure}</p>
+                <button
+                  className='rounded-full bg-green-600 px-6 py-3'
+                  onClick={() => window.location.reload()}
+                >
+                  重新尝试
+                </button>
+              </div>
+            )}
+          </div>
+        )}
         {showCacheManager && (
           <div
             className='moontv-player-modal'
@@ -310,6 +320,7 @@ export default function PlayClient() {
         detail={detail}
         selector={selector}
         loading={isVideoLoading}
+        failure={playbackFailure}
         favorited={favorited}
         onFavorite={handleToggleFavorite}
         onPrevious={handlePreviousEpisode}

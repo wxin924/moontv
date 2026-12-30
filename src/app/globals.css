@@ -967,6 +967,12 @@ div[data-media-provider] video {
   .top-nav__search form > div > button { display: grid; place-items: center; width: 44px; height: 48px; }
   .top-nav__btn-rigid button { min-width: 52px; min-height: 52px; padding: 12px; }
   .wide-settings, .wide-menu { overscroll-behavior: contain; max-height: calc(100vh - 96px); overflow-y: auto; }
+  .wide-settings, .cinema .art-video-player .art-settings {
+    touch-action: pan-y pinch-zoom;
+    overscroll-behavior-y: contain;
+    -webkit-overflow-scrolling: touch;
+    user-select: none;
+  }
   .wide-menu button, .wide-settings button, .wide-settings label, .wide-settings select,
   .wide-settings input:not([type='checkbox']), .wide-filters button {
     min-height: 48px;
@@ -987,18 +993,17 @@ div[data-media-provider] video {
   .wide-settings button[aria-label='Close'] { padding: 12px; }
   .wide-home section { margin-bottom: 12px; }
   .wide-home section > div:first-child { min-height: 56px; margin-bottom: 0; }
-  .wide-home section[aria-label='精选推荐'] > div:first-child { min-height: 0; }
   .wide-home h2 { font-size: 24px; }
   .wide-home section > div:first-child > a { min-height: 56px; font-size: 18px; }
   .card-action { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; }
   .card-action:active { background: #16b46e22; }
-  .video-card, .feature-card, button, a { touch-action: manipulation; }
+  .video-card, button, a { touch-action: manipulation; }
   .video-card > div:first-child { isolation: isolate; }
   .video-card [class~='group/sources'] { pointer-events: none; }
   .wide-filters > div:first-child { display:flex; align-items:center; gap: 16px; }
   .wide-filters > div:first-child h1 { font-size:24px; margin:0; }
   .wide-filters > div:nth-child(2) { padding: 10px 18px; }
-  /* 主推区每张占两列，普通横图与下方网格沿用同一列宽。 */
+  /* 超宽屏上，首页各分类和搜索结果使用相同的网格列宽。 */
   @media (min-width: 1320px) {
     :root {
       --columns: 6;
@@ -1017,56 +1022,20 @@ div[data-media-provider] video {
     }
   }
 
-  .shelf-track {
-    --gap: 16px;
-    --cards: var(--columns);
-    gap: var(--gap);
-  }
-
-  .feature-track {
-    --cards: calc(var(--columns) / 2);
-  }
-
-  .shelf-track > div {
-    flex: none;
-    min-width: 0;
-    width: calc((100% + var(--gap)) / var(--cards) - var(--gap));
-    scroll-snap-align: start;
-  }
-
-  .feature-card {
-    display: block;
-    position: relative;
-    width: 100%;
-    aspect-ratio: 16/9;
-    overflow: hidden;
-    text-align: left;
-    border-radius: 16px;
-    background: linear-gradient(135deg, #244059, #102526);
-    user-select: none;
-  }
-
-  .feature-caption {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: flex-end;
-    justify-content: space-between;
-    gap: 16px;
-    color: #fff;
-    font-size: clamp(22px, 1.42vw, 30px);
-    padding: 20px 22px;
-    background: linear-gradient(transparent 30%, rgba(4, 11, 20, 0.89));
-  }
-
+  main .shelf-track,
   main .poster-grid {
     grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
     gap: 18px 16px;
     padding: 0;
   }
 
+  .shelf-track > div,
   .poster-grid > div {
     min-width: 0;
+  }
+
+  .shelf-track > div {
+    width: 100%;
   }
 
   /* 触摸结束后浏览器可能保留 :hover，避免按钮跟随卡片放大、移位。 */
@@ -1075,7 +1044,6 @@ div[data-media-provider] video {
     z-index: auto;
   }
 
-  .feature-card:active,
   main .video-card:active {
     transform: scale(0.97);
     transition-duration: 80ms;

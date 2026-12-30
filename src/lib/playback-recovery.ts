@@ -18,9 +18,12 @@ export const HLS_ERROR_MEDIA = 'mediaError';
 
 /**
  * 这些致命错误重试没有意义（格式/编码层面的硬失败），直接换源。
- * `manifestLoadError` / `manifestLoadTimeOut` 不在其中——网络抖动值得退避重试。
+ * 首个清单由 hls.js 自己重试。到达 fatal 时还没有可加载的分片，
+ * 此时 startLoad() 不会重新请求清单，必须切换片源。
  */
 const HARD_FAIL_DETAILS = new Set([
+  'manifestLoadError',
+  'manifestLoadTimeOut',
   'manifestParsingError',
   'manifestIncompatibleCodecsError',
   'levelEmptyError',
