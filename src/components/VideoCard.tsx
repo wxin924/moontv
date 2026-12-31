@@ -31,6 +31,7 @@ import {
 } from '@/lib/db.client';
 import { getIntro } from '@/lib/intro.client';
 import { isWidePlayback } from '@/lib/playback-screen';
+import { DRAG_THRESHOLD } from '@/lib/touch-scroll';
 import { SearchResult } from '@/lib/types';
 import { processImageUrl } from '@/lib/utils';
 
@@ -521,6 +522,7 @@ export default function VideoCard({
         suppressContextMenuUntil.current = 0;
       }}
       onTouchStart={(e) => {
+        if (!e.currentTarget.contains(e.target as Node)) return;
         e.stopPropagation();
         cancelLongPress();
         touchStart.current = null;
@@ -544,12 +546,14 @@ export default function VideoCard({
         const touch = e.touches[0];
         if (
           e.touches.length !== 1 ||
-          Math.hypot(touch.clientX - start.x, touch.clientY - start.y) > 8
+          Math.hypot(touch.clientX - start.x, touch.clientY - start.y) >=
+            DRAG_THRESHOLD
         ) {
           cancelLongPress();
           touchStart.current = null;
         }
       }}
+      onPointerCancel={cancelLongPress}
       onTouchEnd={() => {
         cancelLongPress();
         touchStart.current = null;

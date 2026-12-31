@@ -18,12 +18,11 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { getAuthInfoFromBrowserCookie } from '@/lib/auth';
 import { saveNavSettings } from '@/lib/nav-settings';
-import { bindSettingsScroll } from '@/lib/settings-scroll';
 import { checkForUpdates, CURRENT_VERSION, UpdateStatus } from '@/lib/version';
 
 import { useNavigationLoading } from './NavigationLoadingProvider';
@@ -40,7 +39,6 @@ export const UserMenu: React.FC = () => {
   const { startLoading } = useNavigationLoading();
   const [isOpen, setIsOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
-  const settingsRef = useRef<HTMLDivElement>(null);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [isVersionPanelOpen, setIsVersionPanelOpen] = useState(false);
   const [authInfo, setAuthInfo] = useState<AuthInfo | null>(null);
@@ -150,7 +148,6 @@ export const UserMenu: React.FC = () => {
   useEffect(() => {
     if (isSettingsOpen) {
       fetchTvboxConfig();
-      if (settingsRef.current) return bindSettingsScroll(settingsRef.current);
     }
   }, [isSettingsOpen]);
 
@@ -739,7 +736,6 @@ export const UserMenu: React.FC = () => {
 
       {/* 设置面板 */}
       <div
-        ref={settingsRef}
         className='wide-settings fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-xl wide:max-w-4xl max-h-[90vh] bg-white dark:bg-gray-900 rounded-xl shadow-xl z-[1001] p-6 overflow-y-auto'
       >
         {/* 标题栏 */}

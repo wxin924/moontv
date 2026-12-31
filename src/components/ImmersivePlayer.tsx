@@ -27,7 +27,6 @@ import {
   enterPlaybackFullscreen,
   leavePlaybackFullscreen,
 } from '@/lib/playback-screen';
-import { bindSettingsScroll } from '@/lib/settings-scroll';
 import { SearchResult } from '@/lib/types';
 
 import EpisodeSelector, {
@@ -147,13 +146,11 @@ export default function ImmersivePlayer({
     };
     sync();
     setSettings(false);
-    const unbindScroll = bindSettingsScroll(player.template.$setting);
     player.on('video:play', sync);
     player.on('video:pause', pause);
     player.on('video:canplay', sync);
     player.on('setting', setSettings);
     return () => {
-      unbindScroll();
       player.off('video:play', sync);
       player.off('video:pause', pause);
       player.off('video:canplay', sync);
@@ -237,7 +234,12 @@ export default function ImmersivePlayer({
         window.clearTimeout(timer.current);
       }}
       onPointerUpCapture={(event) => {
-        if (event.pointerType !== 'touch' || !event.isPrimary) return;
+        if (
+          event.defaultPrevented ||
+          event.pointerType !== 'touch' ||
+          !event.isPrimary
+        )
+          return;
         const button = (event.target as Element).closest<HTMLButtonElement>(
           'button[aria-controls="episode-panel"], .episode-grid button'
         );

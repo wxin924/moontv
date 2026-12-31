@@ -967,7 +967,8 @@ div[data-media-provider] video {
   .top-nav__search form > div > button { display: grid; place-items: center; width: 44px; height: 48px; }
   .top-nav__btn-rigid button { min-width: 52px; min-height: 52px; padding: 12px; }
   .wide-settings, .wide-menu { overscroll-behavior: contain; max-height: calc(100vh - 96px); overflow-y: auto; }
-  .wide-settings, .cinema .art-video-player .art-settings {
+  .wide-settings, .cinema .art-video-player .art-settings,
+  .cinema-drawer .overflow-y-auto {
     touch-action: pan-y pinch-zoom;
     overscroll-behavior-y: contain;
     -webkit-overflow-scrolling: touch;
@@ -997,7 +998,9 @@ div[data-media-provider] video {
   .wide-home section > div:first-child > a { min-height: 56px; font-size: 18px; }
   .card-action { flex: none; display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; }
   .card-action:active { background: #16b46e22; }
-  .video-card, button, a { touch-action: manipulation; }
+  button, a { touch-action: manipulation; }
+  .video-card { touch-action: pan-y pinch-zoom; }
+  .video-card button:disabled { pointer-events: none; }
   .video-card > div:first-child { isolation: isolate; }
   .video-card [class~='group/sources'] { pointer-events: none; }
   .wide-filters > div:first-child { display:flex; align-items:center; gap: 16px; }
