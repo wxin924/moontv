@@ -24,6 +24,7 @@ import { createPortal } from 'react-dom';
 import { getAuthInfoFromBrowserCookie } from '@/lib/auth';
 import { saveNavSettings } from '@/lib/nav-settings';
 import { isWidePlayback } from '@/lib/playback-screen';
+import { scrollPanelByWheel } from '@/lib/touch-scroll';
 import { checkForUpdates, CURRENT_VERSION, UpdateStatus } from '@/lib/version';
 
 import { useNavigationLoading } from './NavigationLoadingProvider';
@@ -421,13 +422,7 @@ export const UserMenu: React.FC = () => {
   const handleSettingsWheel = (event: React.WheelEvent<HTMLDivElement>) => {
     const panel = settingsRef.current;
     if (!panel || event.ctrlKey || !isWidePlayback()) return;
-    const unit =
-      event.deltaMode === WheelEvent.DOM_DELTA_PAGE
-        ? panel.clientHeight
-        : event.deltaMode === WheelEvent.DOM_DELTA_LINE
-        ? 16
-        : 1;
-    panel.scrollTop += event.deltaY * unit;
+    scrollPanelByWheel(panel, event);
   };
 
   // 设置相关的处理函数

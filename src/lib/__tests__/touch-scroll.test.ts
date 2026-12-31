@@ -1,4 +1,68 @@
-import { bindTouchScroll } from '../touch-scroll';
+import { bindPlayerPanelWheel, bindTouchScroll } from '../touch-scroll';
+
+describe('播放页车联滚动', () => {
+  function setup() {
+    const root = document.createElement('div');
+    const button = root.appendChild(document.createElement('button'));
+    const list = root.appendChild(document.createElement('div'));
+    const source = root.appendChild(document.createElement('div'));
+    Object.defineProperty(list, 'clientHeight', { value: 420 });
+    let active: HTMLElement | null = list;
+    const unbind = bindPlayerPanelWheel(root, () => active);
+    const wheel = (target: HTMLElement, init: WheelEventInit = {}) =>
+      target.dispatchEvent(
+        new WheelEvent('wheel', {
+          cancelable: true,
+          bubbles: true,
+          deltaY: 80,
+          ...init,
+        })
+      );
+    return {
+      root,
+      button,
+      list,
+      source,
+      unbind,
+      wheel,
+      setActive: (next: HTMLElement | null) => {
+        active = next;
+      },
+    };
+  }
+
+  it('从设置按钮、侧栏标签或分组起滑，只滚动当前打开的列表', () => {
+    const { root, button, list, source, setActive, unbind, wheel } = setup();
+    const playerWheel = jest.fn();
+    root.addEventListener('wheel', playerWheel);
+    expect(wheel(button, { deltaX: 9 })).toBe(false);
+    expect(list.scrollTop).toBe(80);
+    setActive(source);
+    expect(wheel(button, { deltaY: 3, deltaMode: 1 })).toBe(false);
+    expect(source.scrollTop).toBe(48);
+    expect(list.scrollTop).toBe(80);
+    expect(playerWheel).not.toHaveBeenCalled();
+    setActive(null);
+    expect(wheel(button)).toBe(true);
+    expect(playerWheel).toHaveBeenCalledTimes(1);
+    unbind();
+  });
+
+  it('列表内保留原生滚动，分组可横滑，关闭后不拦截滚轮', () => {
+    const { button, list, wheel, unbind } = setup();
+    const row = list.appendChild(document.createElement('button'));
+    expect(wheel(row)).toBe(true);
+    expect(wheel(button, { ctrlKey: true })).toBe(true);
+    button.className = 'episode-pages';
+    expect(wheel(button, { deltaX: 100, deltaY: 4 })).toBe(true);
+    expect(list.scrollTop).toBe(0);
+    expect(wheel(button, { deltaMode: 2, deltaY: 1 })).toBe(false);
+    expect(list.scrollTop).toBe(420);
+    unbind();
+    expect(wheel(button)).toBe(true);
+    expect(list.scrollTop).toBe(420);
+  });
+});
 
 describe('触屏页面和设置面板的拖动', () => {
   function setup() {

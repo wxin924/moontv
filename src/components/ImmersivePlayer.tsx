@@ -28,6 +28,7 @@ import {
   enterPlaybackFullscreen,
   leavePlaybackFullscreen,
 } from '@/lib/playback-screen';
+import { bindPlayerPanelWheel } from '@/lib/touch-scroll';
 import { SearchResult } from '@/lib/types';
 
 import { pushPlayerNotice } from '@/app/play/player-notice';
@@ -114,6 +115,8 @@ export default function ImmersivePlayer({
   const fitTrigger = useRef<HTMLButtonElement>(null);
   const [panel, setPanel] = useState<Panel>('episodes');
   const [open, setOpen] = useState(false);
+  const cinemaRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const timer = useRef<number>();
   const handledTap = useRef(false);
   const episode = selector.value ?? 1;
@@ -165,6 +168,20 @@ export default function ImmersivePlayer({
   useEffect(() => {
     if (player && !player.isDestroy) player.controls.show = controls;
   }, [player, controls]);
+
+  useEffect(() => {
+    const root = cinemaRef.current;
+    if (!root || modalOpen || fitOpen) return;
+    if (open) {
+      if (panel !== 'episodes' && panel !== 'sources') return;
+      return bindPlayerPanelWheel(root, () => listRef.current);
+    }
+    if (settings && player) {
+      return bindPlayerPanelWheel(root, () =>
+        player.isDestroy ? null : player.template.$setting
+      );
+    }
+  }, [open, panel, settings, player, modalOpen, fitOpen]);
 
   useEffect(() => {
     if (fit.value !== 'nonlinear' || !player || player.isDestroy) return;
@@ -236,6 +253,7 @@ export default function ImmersivePlayer({
 
   return (
     <div
+      ref={cinemaRef}
       className='cinema dark'
       data-fit={fit.value}
       data-controls={controls}
@@ -452,6 +470,7 @@ export default function ImmersivePlayer({
         <div className={panel === 'info' ? 'hidden' : 'min-h-0 flex-1'}>
           <EpisodeSelector
             {...selector}
+            listRef={listRef}
             tab={panel === 'info' ? 'episodes' : panel}
             visible={open && panel !== 'info'}
             onTabChange={(next) => {

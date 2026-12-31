@@ -2,6 +2,44 @@ import { wideScreen } from '@/lib/playback-screen';
 
 export const DRAG_THRESHOLD = 7;
 
+export function scrollPanelByWheel(
+  panel: HTMLElement,
+  event: Pick<WheelEvent, 'deltaMode' | 'deltaY'>
+) {
+  const unit =
+    event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+      ? panel.clientHeight
+      : event.deltaMode === WheelEvent.DOM_DELTA_LINE
+      ? 16
+      : 1;
+  panel.scrollTop += event.deltaY * unit;
+}
+
+// 车联端把滑动发到上次点过的按钮。列表内仍原生滚动，列表外只转发一次。
+export function bindPlayerPanelWheel(
+  root: HTMLElement,
+  currentPanel: () => HTMLElement | null
+) {
+  function wheel(event: WheelEvent) {
+    if (event.defaultPrevented || event.ctrlKey || !event.deltaY) return;
+    const panel = currentPanel();
+    if (!panel || panel.contains(event.target as Node)) return;
+    // 保留集数分组栏的横向滚动。
+    if (
+      Math.abs(event.deltaX) > Math.abs(event.deltaY) &&
+      event.target instanceof Element &&
+      event.target.closest('.episode-pages')
+    )
+      return;
+    event.preventDefault();
+    event.stopPropagation();
+    scrollPanelByWheel(panel, event);
+  }
+
+  root.addEventListener('wheel', wheel, { capture: true, passive: false });
+  return () => root.removeEventListener('wheel', wheel, true);
+}
+
 // 普通布局使用 body，车联分类页由文档本身滚动。
 export function pageScroller(): HTMLElement {
   const page = document.scrollingElement;

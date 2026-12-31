@@ -24,6 +24,8 @@ export type SelectorTab = 'episodes' | 'sources' | 'watchroom';
 
 export interface EpisodeSelectorProps {
   tab?: SelectorTab;
+  /** 车联滚动跟随当前实际挂载的选集或换源列表。 */
+  listRef?: React.RefObject<HTMLDivElement>;
   onTabChange?: (next: SelectorTab) => void;
   visible?: boolean;
   /** 总集数 */
@@ -71,6 +73,7 @@ export interface EpisodeSelectorProps {
  */
 const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
   tab,
+  listRef,
   onTabChange,
   visible = true,
   totalEpisodes,
@@ -574,7 +577,10 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
           </div>
 
           {/* 集数网格 */}
-          <div className='scrollbar-hide flex-1 overflow-y-auto pb-1'>
+          <div
+            ref={listRef}
+            className='scrollbar-hide flex-1 overflow-y-auto pb-1'
+          >
             <div
               className='episode-grid grid grid-cols-3 gap-2 sm:grid-cols-4'
               data-named={episodes_titles
@@ -682,7 +688,10 @@ const EpisodeSelector: React.FC<EpisodeSelectorProps> = ({
           {!sourceSearchLoading &&
             !sourceSearchError &&
             availableSources.length > 0 && (
-              <div className='scrollbar-hide flex-1 space-y-1.5 overflow-y-auto pb-2'>
+              <div
+                ref={listRef}
+                className='scrollbar-hide flex-1 space-y-1.5 overflow-y-auto pb-2'
+              >
                 {[...availableSources]
                   .sort((a, b) => {
                     const aIsCurrent =
