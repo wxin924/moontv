@@ -2,6 +2,14 @@ import { wideScreen } from '@/lib/playback-screen';
 
 export const DRAG_THRESHOLD = 7;
 
+// 普通布局使用 body，车联分类页由文档本身滚动。
+export function pageScroller(): HTMLElement {
+  const page = document.scrollingElement;
+  return page instanceof HTMLElement && page.scrollHeight > page.clientHeight
+    ? page
+    : document.body;
+}
+
 // 只在确认拖动后查找一次滚动容器。遇到固定浮层就停止，避免带动底下的页面。
 function findScroller(root: HTMLElement, start: Element, horizontal: boolean) {
   for (let el: Element | null = start; el; el = el.parentElement) {
@@ -12,7 +20,11 @@ function findScroller(root: HTMLElement, start: Element, horizontal: boolean) {
       ? el.scrollWidth > el.clientWidth
       : el.scrollHeight > el.clientHeight;
     if (hasRoom && (overflow === 'auto' || overflow === 'scroll')) return el;
-    if (el === root || style.position === 'fixed') break;
+    if (style.position === 'fixed') break;
+    if (el === root) {
+      if (!horizontal && root === document.body) return pageScroller();
+      break;
+    }
   }
   return null;
 }

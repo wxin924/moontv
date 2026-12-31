@@ -34,6 +34,7 @@ import {
   saveNavMenuOrder,
 } from '@/lib/nav-settings';
 import { wideScreen } from '@/lib/playback-screen';
+import { pageScroller } from '@/lib/touch-scroll';
 
 import { useNavigationLoading } from './NavigationLoadingProvider';
 import NavScrollContainer from './NavScrollContainer';
@@ -440,7 +441,7 @@ const TopNav = ({ activePath }: TopNavProps) => {
                         if (!isActive) startLoading();
                         else if (wide) {
                           event.preventDefault();
-                          document.body.scrollTo({
+                          pageScroller().scrollTo({
                             top: 0,
                             behavior: 'smooth',
                           });

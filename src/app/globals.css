@@ -1003,6 +1003,11 @@ div[data-media-provider] video {
   .video-card button:disabled { pointer-events: none; }
   .video-card > div:first-child { isolation: isolate; }
   .video-card [class~='group/sources'] { pointer-events: none; }
+  /* 让车联端的窗口滚动、触屏和鼠标拖动操作同一个文档滚动条。 */
+  body.category-page {
+    height: auto;
+    overflow: visible;
+  }
   .wide-filters > div:first-child { display:flex; align-items:center; gap: 16px; }
   .wide-filters > div:first-child h1 { font-size:24px; margin:0; }
   .wide-filters > div:nth-child(2) { padding: 10px 18px; }
