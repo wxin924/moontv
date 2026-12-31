@@ -18,11 +18,12 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import { getAuthInfoFromBrowserCookie } from '@/lib/auth';
 import { saveNavSettings } from '@/lib/nav-settings';
+import { isWidePlayback } from '@/lib/playback-screen';
 import { checkForUpdates, CURRENT_VERSION, UpdateStatus } from '@/lib/version';
 
 import { useNavigationLoading } from './NavigationLoadingProvider';
@@ -39,6 +40,7 @@ export const UserMenu: React.FC = () => {
   const { startLoading } = useNavigationLoading();
   const [isOpen, setIsOpen] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const settingsRef = useRef<HTMLDivElement>(null);
   const [isChangePasswordOpen, setIsChangePasswordOpen] = useState(false);
   const [isVersionPanelOpen, setIsVersionPanelOpen] = useState(false);
   const [authInfo, setAuthInfo] = useState<AuthInfo | null>(null);
@@ -146,9 +148,11 @@ export const UserMenu: React.FC = () => {
   };
 
   useEffect(() => {
-    if (isSettingsOpen) {
-      fetchTvboxConfig();
-    }
+    if (!isSettingsOpen) return;
+    fetchTvboxConfig();
+    const root = document.documentElement;
+    root.classList.add('local-settings-open');
+    return () => root.classList.remove('local-settings-open');
   }, [isSettingsOpen]);
 
   // 确保组件已挂载
@@ -410,6 +414,20 @@ export const UserMenu: React.FC = () => {
 
   const handleCloseSettings = () => {
     setIsSettingsOpen(false);
+  };
+
+  // 车联把滚轮事件发到上次点过的「设置」按钮，弹窗打开后该位置在遮罩上。
+  // 仅转发遮罩上的滚动，面板内的滚动条和下拉列表沿用浏览器原生行为。
+  const handleSettingsWheel = (event: React.WheelEvent<HTMLDivElement>) => {
+    const panel = settingsRef.current;
+    if (!panel || event.ctrlKey || !isWidePlayback()) return;
+    const unit =
+      event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+        ? panel.clientHeight
+        : event.deltaMode === WheelEvent.DOM_DELTA_LINE
+        ? 16
+        : 1;
+    panel.scrollTop += event.deltaY * unit;
   };
 
   // 设置相关的处理函数
@@ -730,12 +748,17 @@ export const UserMenu: React.FC = () => {
     <>
       {/* 背景遮罩 */}
       <div
-        className='fixed inset-0 bg-black/50 backdrop-blur-sm z-[1000]'
+        className='fixed inset-0 touch-none bg-black/50 backdrop-blur-sm z-[1000]'
+        onWheel={handleSettingsWheel}
         onClick={handleCloseSettings}
       />
 
       {/* 设置面板 */}
       <div
+        ref={settingsRef}
+        role='dialog'
+        aria-modal='true'
+        aria-label='本地设置'
         className='wide-settings fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-full max-w-xl wide:max-w-4xl max-h-[90vh] bg-white dark:bg-gray-900 rounded-xl shadow-xl z-[1001] p-6 overflow-y-auto'
       >
         {/* 标题栏 */}

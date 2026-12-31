@@ -672,6 +672,15 @@ body {
   overflow-x: hidden;
   overscroll-behavior: none;
 }
+/* 锁住页面，宽屏分类页仍让 body 保持 overflow: visible，避免固定导航移位。 */
+html.local-settings-open,
+.local-settings-open body {
+  overflow: hidden;
+}
+.wide-settings,
+.wide-settings .overflow-auto {
+  overscroll-behavior-y: contain;
+}
 body {
   color: rgb(var(--foreground-rgb));
 }
