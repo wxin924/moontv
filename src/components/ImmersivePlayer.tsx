@@ -23,11 +23,14 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 
+import { bindNonlinearStretch } from '@/lib/nonlinear-stretch';
 import {
   enterPlaybackFullscreen,
   leavePlaybackFullscreen,
 } from '@/lib/playback-screen';
 import { SearchResult } from '@/lib/types';
+
+import { pushPlayerNotice } from '@/app/play/player-notice';
 
 import EpisodeSelector, {
   EpisodeSelectorProps,
@@ -55,6 +58,7 @@ type Panel = SelectorTab | 'info';
 const FIT_MODES = [
   { value: 'contain', label: '自适应' },
   { value: 'fill', label: '拉伸' },
+  { value: 'nonlinear', label: '非线性拉伸' },
   { value: 'cover', label: '填充' },
 ] as const;
 const FIT_KEY = 'moontv.videoFit';
@@ -161,6 +165,14 @@ export default function ImmersivePlayer({
   useEffect(() => {
     if (player && !player.isDestroy) player.controls.show = controls;
   }, [player, controls]);
+
+  useEffect(() => {
+    if (fit.value !== 'nonlinear' || !player || player.isDestroy) return;
+    return bindNonlinearStretch(player.video, () => {
+      setFit(FIT_MODES[1]);
+      pushPlayerNotice(player, '当前视频无法使用非线性拉伸，已切换为普通拉伸');
+    });
+  }, [fit, player]);
 
   function chooseFit(mode: FitMode) {
     setFit(mode);
