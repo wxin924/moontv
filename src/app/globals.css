@@ -963,6 +963,8 @@ div[data-media-provider] video {
   .top-nav__link > .top-nav__icon { display: none; }
   .top-nav__link[data-active='true'] { background: transparent; box-shadow: inset 0 -3px #16b46e; }
   .top-nav__scroll-wrap { flex: 1; }
+  /* 车联把滑动发给上次点过的导航项。允许略带横向偏移的滚轮事件继续滚动页面。 */
+  .top-nav__scroll { overscroll-behavior-x: auto; }
   .top-nav__searchbox { padding-left: 48px !important; padding-right: 94px !important; }
   .top-nav__search form > div > button { display: grid; place-items: center; width: 44px; height: 48px; }
   .top-nav__btn-rigid button { min-width: 52px; min-height: 52px; padding: 12px; }
