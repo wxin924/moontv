@@ -9,6 +9,13 @@
   color: #fff;
   user-select: none;
   --gutter: clamp(24px, 2.2vw, 56px);
+  /* 随宽度扩大触控区，限制高度以便较矮的窗口仍能看到画面。 */
+  --cinema-target: clamp(62px, min(4.6vw, 13.5vh), 96px);
+  --cinema-icon: calc(var(--cinema-target) * 0.46);
+  --cinema-label: clamp(20px, 1.5vw, 31px);
+  --cinema-gap: clamp(8px, 0.8vw, 20px);
+  --cinema-seek: clamp(52px, 9.5vh, 72px);
+  --cinema-bottom: max(16px, env(safe-area-inset-bottom));
 }
 
 /* 播放器内部的图层只在播放器里排序，避免视频和暂停键挡住浮层点击。 */
@@ -17,17 +24,135 @@
 }
 
 .cinema .playback-video .art-video-player {
-  --art-control-height: 64px;
-  --art-control-icon-size: 46px;
-  --art-bottom-height: 205px;
+  --art-control-height: var(--cinema-target);
+  --art-control-icon-size: var(--cinema-target);
+  --art-control-icon-scale: 1;
+  --art-state-size: calc(var(--cinema-target) * 1.4);
+  --art-bottom-height: calc(var(--cinema-target) + var(--cinema-seek) + 100px);
   --art-padding: var(--gutter);
   --art-indicator-scale: 1;
-  --art-indicator-size: 18px;
+  --art-indicator-size: calc(var(--cinema-target) * 0.34);
+  --art-volume-height: min(224px, 36vh);
+  --art-volume-handle-size: 24px;
   --art-control-opacity: 1;
   --art-bottom-offset: 0px;
-  --art-progress-height: 10px;
+  --art-progress-height: var(--cinema-seek);
   --art-bottom-gap: 0px;
-  --art-settings-max-height: min(390px, 60vh);
+  --art-settings-icon-size: 34px;
+  --art-settings-max-height: min(60vh, calc(100dvh - var(--cinema-target) * 2 - var(--cinema-seek) - 54px));
+}
+
+/* ArtPlayer 的 SVG 有固定宽高，图标和承接点击的外层需分别调整。 */
+.cinema .art-controls .art-control > .art-icon > svg {
+  width: var(--cinema-icon);
+  height: var(--cinema-icon);
+}
+
+.cinema .art-controls .art-control-playAndPause > .art-icon > svg {
+  width: calc(var(--cinema-target) * 0.62);
+  height: calc(var(--cinema-target) * 0.62);
+}
+
+.cinema .art-state .art-icon-state svg {
+  width: var(--art-state-size);
+  height: var(--art-state-size);
+}
+
+.cinema .art-controls .art-volume-val {
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cinema .art-controls .art-volume-panel .art-volume-inner .art-volume-slider .art-volume-handle {
+  width: 7px;
+}
+
+.cinema .art-controls .art-controls-left,
+.cinema .art-controls .art-controls-right {
+  align-items: center;
+  gap: calc(var(--cinema-gap) * 0.5);
+}
+
+.cinema .art-controls .art-controls-center {
+  padding: 0;
+}
+
+.cinema .art-controls-center .artplayer-plugin-danmuku {
+  height: var(--cinema-target);
+  gap: calc(var(--cinema-gap) * 0.5);
+}
+
+.cinema .art-controls-center .apd-toggle,
+.cinema .art-controls-center .apd-config {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--cinema-target);
+  height: var(--cinema-target);
+}
+
+.cinema .art-controls-center .apd-toggle > .apd-icon,
+.cinema .art-controls-center .apd-config > .apd-icon {
+  width: var(--cinema-icon);
+  height: var(--cinema-icon);
+}
+
+.cinema .art-controls-center .apd-config .apd-config-panel {
+  bottom: 100%;
+  width: clamp(398px, 27vw, 540px);
+  font-size: clamp(16px, 1.1vw, 22px);
+  line-height: 1.35;
+}
+
+.cinema .art-controls-center .apd-config .apd-config-panel .apd-config-panel-inner {
+  padding: 18px;
+  border-radius: 16px;
+  background: rgb(15 20 27 / 97%);
+  max-height: calc(100dvh - var(--cinema-target) * 2 - 60px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.cinema .art-controls-center .apd-config .apd-mode svg {
+  margin: 0 auto;
+}
+
+.cinema .art-controls-center .apd-config .apd-value {
+  width: 3.4em;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.cinema .art-controls-center .apd-slider .apd-slider-steps {
+  font-size: 0.82em;
+  line-height: 1;
+  color: #bec9d4;
+  white-space: nowrap;
+}
+
+.cinema .art-controls-center .apd-config .apd-mode,
+.cinema .art-controls-center .apd-config .apd-other {
+  min-width: 55px;
+  min-height: 48px;
+}
+
+.cinema .art-controls-center .apd-slider {
+  height: 44px;
+}
+
+.cinema .art-controls-center .apd-slider .apd-slider-line {
+  height: 5px;
+}
+
+.cinema .art-controls-center .apd-slider .apd-slider-dot {
+  width: 20px;
+  height: 20px;
+  transform: translateX(-50%);
+}
+
+.cinema .art-controls-center .apd-config-panel .apd-icon {
+  width: 28px;
+  height: 28px;
 }
 
 /* 只改变主画面的缩放方式，弹幕、进度条和预览图保持原尺寸。 */
@@ -60,7 +185,7 @@
 }
 
 .cinema-fit > button {
-  min-width: 146px;
+  min-width: calc(var(--cinema-target) * 2.2);
 }
 
 #cinema-fit-options {
@@ -69,8 +194,8 @@
   right: 0;
   display: grid;
   gap: 12px;
-  width: clamp(260px, 17vw, 384px);
-  max-height: calc(100dvh - 110px);
+  width: clamp(300px, 20vw, 440px);
+  max-height: calc(100dvh - var(--cinema-target) - 52px);
   overflow-y: auto;
   overscroll-behavior: contain;
   pointer-events: auto;
@@ -78,12 +203,12 @@
 }
 
 #cinema-fit-options button {
-  height: clamp(58px, 12vh, 96px);
+  height: clamp(58px, 13vh, 100px);
   border: 2px solid transparent;
   border-radius: 12px;
   background: #1d1d1d;
   color: #fff;
-  font-size: clamp(22px, 1.4vw, 30px);
+  font-size: clamp(24px, 1.7vw, 36px);
   font-weight: 600;
 }
 
@@ -100,7 +225,7 @@
 .cinema .art-video-player .art-bottom {
   opacity: 0;
   visibility: hidden;
-  padding-bottom: max(14px, env(safe-area-inset-bottom));
+  padding-bottom: var(--cinema-bottom);
   background-image: linear-gradient(
     transparent,
     rgba(0, 0, 0, 0.74) 68%,
@@ -115,18 +240,65 @@
 }
 
 .cinema .art-control-time {
-  font-size: 19px;
+  font-size: clamp(18px, 1.4vw, 30px);
   font-variant-numeric: tabular-nums;
   margin-left: 12px;
 }
 
-.cinema .art-settings {
-  margin-bottom: 56px;
+/* 覆盖播放器按原来 250 × 35 像素规格写入的内联宽高。 */
+.cinema .art-video-player .art-settings {
+  width: clamp(380px, 23vw, 496px) !important;
+  height: auto !important;
+  left: auto !important;
+  right: calc(var(--gutter) + var(--cinema-target) * 2.7) !important;
+  margin-bottom: calc(var(--cinema-seek) + var(--cinema-bottom));
+  border-radius: 18px;
+  border: 1px solid rgb(255 255 255 / 16%);
+  background: rgb(15 20 27 / 97%);
+  box-shadow: 0 12px 40px rgb(0 0 0 / 35%);
 }
 
-.cinema .art-settings .art-setting-item {
-  min-height: 50px;
-  font-size: 16px;
+.cinema .art-video-player .art-settings .art-setting-panel .art-setting-item {
+  min-height: clamp(60px, 10vh, 76px);
+  padding: 10px 20px;
+  font-size: clamp(21px, 1.3vw, 27px);
+  border-bottom: 1px solid rgb(255 255 255 / 8%);
+}
+
+.cinema .art-video-player .art-settings .art-setting-panel .art-setting-item .art-setting-item-left {
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+
+.cinema .art-settings .art-setting-item .art-setting-item-left-icon svg {
+  width: var(--art-settings-icon-size);
+  height: var(--art-settings-icon-size);
+}
+
+/* “去广告”使用字母图标，避免车机字体将 AD 折成两行。 */
+.cinema .art-settings .art-setting-item-left-icon text {
+  white-space: nowrap;
+  font-size: 21px;
+  font-weight: 700;
+}
+
+.cinema .art-video-player .art-settings .art-setting-panel .art-setting-item .art-setting-item-right {
+  font-size: clamp(18px, 1.1vw, 23px);
+}
+
+.cinema .art-settings .art-setting-item-right-tooltip {
+  color: #c5ced9 !important;
+}
+
+.cinema .art-settings .art-setting-item-right-icon svg {
+  width: 42px;
+  height: 36px;
+}
+
+.cinema .art-video-player .art-settings .art-setting-panel .art-setting-item:active {
+  background-color: rgb(255 255 255 / 18%);
 }
 
 .cinema button {
@@ -140,7 +312,7 @@
   padding: max(16px, env(safe-area-inset-top)) var(--gutter) 60px;
   z-index: 10;
   display: flex;
-  gap: 20px;
+  gap: var(--cinema-gap);
   align-items: center;
   background: linear-gradient(rgba(0, 0, 0, 0.85), transparent);
   opacity: 0;
@@ -166,23 +338,39 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  min-height: 60px;
-  min-width: 60px;
+  min-height: var(--cinema-target);
+  min-width: var(--cinema-target);
   color: white;
-  border-radius: 30px;
-  gap: 10px;
-  font-weight: 500;
-  font-size: 21px;
+  border-radius: 999px;
+  gap: 12px;
+  font-weight: 600;
+  font-size: var(--cinema-label);
   white-space: nowrap;
 }
 
+.cinema-icon svg,
+.cinema-action svg {
+  width: var(--cinema-icon);
+  height: var(--cinema-icon);
+}
+
+.cinema-top .cinema-icon:first-child svg {
+  width: calc(var(--cinema-target) * 0.6);
+  height: calc(var(--cinema-target) * 0.6);
+}
+
+.cinema-top .cinema-icon,
+.cinema-drawer-title .cinema-icon,
 .cinema-action {
-  padding: 0 22px;
   background: rgba(255, 255, 255, 0.13);
 }
 
-.cinema-icon:active,
-.cinema-action:active {
+.cinema-action {
+  padding: 0 clamp(16px, 1.5vw, 34px);
+}
+
+.cinema .cinema-icon:active,
+.cinema .cinema-action:active {
   background: rgba(255, 255, 255, 0.26);
 }
 
@@ -193,7 +381,8 @@
 .cinema-choices {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--cinema-gap);
+  margin-left: var(--cinema-gap);
 }
 
 .cinema-skip {
@@ -207,10 +396,6 @@
 .cinema .art-control-volume,
 .cinema .art-control-time {
   order: 1;
-}
-
-.cinema-choices {
-  margin-left: 26px;
 }
 
 .cinema-shade,
@@ -233,7 +418,7 @@
 .cinema-drawer {
   z-index: 21;
   left: auto;
-  width: min(92vw, clamp(540px, 32vw, 720px));
+  width: min(92vw, clamp(604px, 39vw, 880px));
   display: flex;
   flex-direction: column;
   background: rgba(17, 23, 32, 0.98);
@@ -255,7 +440,7 @@
   align-items: center;
   gap: 20px;
   justify-content: space-between;
-  padding: 16px 8px 12px 16px;
+  padding: 12px 12px 6px 16px;
   flex-shrink: 0;
 }
 
@@ -265,23 +450,86 @@
   background: transparent;
 }
 
+.cinema-drawer-title h2 {
+  font-size: var(--cinema-label);
+  line-height: 1.25;
+}
+
+.cinema-drawer-title p {
+  font-size: clamp(18px, 1.15vw, 24px);
+  line-height: 1.35;
+}
+
+.cinema-drawer .cinema-info :is(button, a) {
+  min-width: 66px;
+  min-height: 66px;
+}
+
+.cinema-drawer .cinema-info :is(button, a) svg {
+  width: 32px;
+  height: 32px;
+}
+
+.cinema-info .text-sm {
+  font-size: 21px;
+  line-height: 1.55;
+}
+
 .cinema-drawer .source-row {
   transform: none;
   align-items: center;
-  padding: 14px;
-  gap: 16px;
+  padding: 16px;
+  gap: 20px;
+  border-radius: 14px;
+  background: rgb(255 255 255 / 5%);
+}
+
+.cinema-drawer .source-row > div {
+  height: 106px;
+}
+
+.cinema-drawer .source-row > div:first-child {
+  width: 68px;
+}
+
+.cinema-drawer .source-row .h-6 {
+  height: 30px;
 }
 
 .cinema-drawer .source-row h3 {
-  font-size: 19px;
+  font-size: clamp(22px, 1.3vw, 27px);
+  line-height: 1.15;
 }
 
-.cinema-drawer .source-row span {
-  font-size: 16px;
+.cinema-drawer .source-row .text-xs,
+.cinema-drawer .source-row span,
+.cinema-drawer .source-row ~ div button {
+  font-size: clamp(18px, 1.1vw, 22px);
+  line-height: 1.3;
+}
+
+.cinema-drawer .source-row ~ div button {
+  min-height: 64px;
+}
+
+.cinema-drawer .source-row span:first-child {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cinema-drawer .source-row span + span {
+  flex-shrink: 0;
+  margin-left: 12px;
+}
+
+.cinema-drawer .source-row:active {
+  background: rgb(255 255 255 / 14%);
 }
 
 .cinema-drawer .source-row[aria-current='true'] {
   border: 1px solid #45e29566;
+  background: rgb(20 174 99 / 18%);
 }
 
 .cinema-drawer .selector-tabs {
@@ -290,9 +538,27 @@
 }
 
 .cinema-drawer .selector-tabs [role='tab'] {
-  height: 60px;
-  font-size: 22px;
+  display: flex;
+  position: relative;
+  align-items: center;
+  justify-content: center;
+  height: clamp(58px, 10.5vh, 80px);
+  font-size: var(--cinema-label);
   background: transparent;
+}
+
+.cinema-drawer .selector-tabs [role='tab'] > div[title] {
+  position: absolute;
+  right: 6px;
+  margin: 0;
+  width: 54px;
+  height: 54px;
+  transform: none;
+}
+
+.cinema-drawer .selector-tabs [role='tab'] > div[title] svg {
+  width: 28px;
+  height: 28px;
 }
 
 .cinema-drawer .selector-tabs [role='tab'][aria-selected='true'] {
@@ -301,16 +567,15 @@
 }
 
 .cinema-drawer .episode-grid {
-  grid-template-columns: repeat(auto-fill, minmax(58px, 1fr));
-  grid-auto-rows: 56px;
-  gap: 12px;
-  overscroll-behavior: contain;
+  grid-template-columns: repeat(auto-fill, minmax(84px, 1fr));
+  grid-auto-rows: clamp(62px, 10.5vh, 80px);
+  gap: 14px;
 }
 
 .cinema-drawer .episode-grid button {
   height: 100%;
-  font-size: 20px;
-  border-radius: 10px;
+  font-size: var(--cinema-label);
+  border-radius: 14px;
   transform: none;
 }
 
@@ -334,36 +599,45 @@
 .cinema .art-progress {
   touch-action: none;
 }
-.cinema .art-control-progress {
-  min-height: 48px;
+.cinema .art-progress .art-control-progress-inner {
+  max-height: 12px;
+  border-radius: 6px;
 }
-.cinema .art-control-progress-inner {
-  max-height: 8px;
+.cinema .art-progress :is(.art-progress-played, .art-progress-loaded, .art-progress-hover) {
+  border-radius: inherit;
+}
+.cinema .art-progress-indicator {
+  box-shadow: 0 0 0 6px rgb(34 197 94 / 22%), 0 2px 6px #0005;
 }
 .cinema .episode-pages button {
-  min-height: 48px;
-  min-width: 48px;
-  font-size: 17px;
+  min-height: clamp(56px, 9vh, 68px);
+  min-width: 68px;
+  font-size: clamp(20px, 1.15vw, 25px);
+}
+.cinema .episode-pages button.w-20 {
+  width: auto;
+  padding-inline: 18px;
+}
+.cinema .episode-pages button svg {
+  width: 32px;
+  height: 32px;
 }
 .cinema-drawer .episode-grid[data-named='true'] {
-  grid-template-columns: repeat(auto-fill, minmax(138px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(198px, 1fr));
 }
 .cinema-drawer .episode-grid[data-named='true'] button {
   white-space: normal;
   line-height: 1.2;
-  font-size: 16px;
+  font-size: clamp(20px, 1.15vw, 24px);
+  padding: 4px 10px;
+  overflow-wrap: anywhere;
   overflow: hidden;
-}
-.cinema-drawer .selector-tabs [role='tab'] {
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 .cinema[data-modal='true'] .playback-video {
   z-index: 35;
 }
 .cinema .moontv-notice-stack {
-  top: 96px;
+  top: calc(var(--cinema-target) + 30px);
 }
 .cinema .moontv-player-modal {
   position: relative;
@@ -377,4 +651,22 @@
 .cinema button[aria-pressed='true'] svg.lucide-heart {
   fill: #f43f5e;
   stroke: #f43f5e;
+}
+
+/* 较窄的横屏也保留双侧控制栏和长片时间读数的空间。 */
+@media (max-width: 1450px) {
+  .cinema {
+    --cinema-target: 56px;
+    --cinema-label: 19px;
+    --cinema-gap: 6px;
+    --gutter: 20px;
+  }
+  .cinema .cinema-action {
+    padding: 0 14px;
+    gap: 6px;
+  }
+  .cinema .art-control-time {
+    margin-left: 0;
+    font-size: 17px;
+  }
 }

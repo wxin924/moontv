@@ -308,7 +308,10 @@ export default function ImmersivePlayer({
           {!failure && (
             <span className='h-10 w-10 animate-spin rounded-full border-4 border-white/30 border-t-green-400' />
           )}
-          <p role={failure ? 'alert' : 'status'} className='text-xl'>
+          <p
+            role={failure ? 'alert' : 'status'}
+            className='text-[length:var(--cinema-label)]'
+          >
             {detail.source_name} · {failure || '正在加载视频'}
           </p>
           {failure && (
@@ -324,11 +327,11 @@ export default function ImmersivePlayer({
       )}
       <header className='cinema-top' aria-hidden={!controls}>
         <PlaybackBack />
-        <h1 className='min-w-0 truncate text-[28px] font-semibold'>
+        <h1 className='min-w-0 truncate text-[clamp(26px,1.9vw,40px)] font-semibold'>
           {detail.title}
         </h1>
         {count > 1 && (
-          <span className='shrink-0 text-xl text-white/80'>
+          <span className='shrink-0 text-[length:var(--cinema-label)] text-white/80'>
             第 {episode} 集
           </span>
         )}
@@ -463,7 +466,7 @@ export default function ImmersivePlayer({
           </button>
         </div>
         {panel === 'info' && (
-          <section className='overflow-y-auto p-5 text-slate-200'>
+          <section className='cinema-info overflow-y-auto p-5 text-slate-200'>
             {details}
           </section>
         )}
